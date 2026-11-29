@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
 """Tests for scripts/factory.py: DAG analysis, vendor argv/stream parsing, and full offline factory runs
 driven by scripts/fixtures/fake_claude.py (real git worktrees and merges, no model calls)."""
+import contextlib
 import importlib.util
+import io
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -409,6 +412,137 @@ class MoreRuns(Harness):
         self.assertEqual(an["critical_path"], ["a", "b"])
 
 
+class Integrity(Harness):
+    """The implementer is not trusted to grade or merge its own work."""
+
+    def test_a_verdict_forged_by_the_implementer_is_discarded(self):
+        self.factory([task("f")], {"f": {"impl": "forge", "verdicts": ["REQUEST_CHANGES", "APPROVE"]}})
+        self.assertEqual(self.cli("run", str(self.fdir)).returncode, 0)
+        sd = self.fdir / "state" / "f"
+        self.assertTrue(list(sd.glob("review-r1.untrusted.*.json")))
+        m = json.loads(self.cli("metrics", str(self.fdir), "--json").stdout)
+        self.assertEqual((m["tasks"][0]["rounds"], m["blocking_defects_caught"]), (2, 1))  # the real review ran
+
+    def test_an_implementer_cannot_declare_its_own_merge(self):
+        self.factory([task("c")], {"c": {"impl": "claim_merged"}})
+        self.assertEqual(self.cli("run", str(self.fdir)).returncode, 10)
+        st = json.loads((self.fdir / "state" / "c" / "status.json").read_text())
+        self.assertEqual(st["state"], "failed")
+        self.assertIn("self-declared merges", st["reason"])
+
+    def test_a_merge_claim_is_checked_against_the_target(self):
+        self.factory([task("l")], {"l": {"merge": "lie"}}, merge={"mode": "pr-admin", "target": "main"})
+        self.assertEqual(self.cli("run", str(self.fdir)).returncode, 10)
+        st = json.loads((self.fdir / "state" / "l" / "status.json").read_text())
+        self.assertEqual(st["state"], "needs_owner")
+        self.assertIn("is not on main", st["reason"])
+
+
+class ReviewFindings(Harness):
+    """Regressions from the independent review of the first /factory commit."""
+
+    def test_terminal_launch_script_compiles_with_hostile_paths(self):
+        if sys.platform != "darwin" or not shutil.which("osacompile"):
+            self.skipTest("AppleScript compiler is macOS-only")
+        self.fdir = self.tmp / "it's a \"factory\" dir"
+        self.factory([task("a.b-c_1")], {})
+        f = fx.Factory(self.fdir)
+        f.cfg.update(launcher="terminal", terminal_app="iTerm")
+        scripts = []
+        with unittest.mock.patch.object(fx.subprocess, "run", lambda argv, **kw: scripts.append(argv[2])):
+            fx.launch(f, "a.b-c_1")
+            fx.cmd_supervise(f)
+        for app in ("iTerm", "Terminal"):
+            scripts.append(fx.terminal_script(app, "echo 'a \\ b' \"c\""))
+        for sc in scripts:  # compile only: nothing is opened or run
+            r = subprocess.run(["osacompile", "-o", str(self.tmp / "x.scpt"), "-e", sc], capture_output=True,
+                               text=True)
+            self.assertEqual(r.returncode, 0, r.stderr + sc)
+
+    def test_validate_rejects_unsafe_ids_branches_and_task_merge_modes(self):
+        errs = fx.validate({"tasks": [task("../x"), {**task("y"), "branch": "-rf"},
+                                      task("z", merge="manual"), task("ok", merge="local")]})
+        self.assertTrue(any("task id '../x'" in e for e in errs), errs)
+        self.assertTrue(any("invalid branch '-rf'" in e for e in errs), errs)
+        self.assertTrue(any("unknown merge 'manual'" in e for e in errs), errs)
+        self.assertFalse(any("task ok" in e for e in errs), errs)
+
+    def test_usage_limits_come_from_errors_not_from_prose(self):
+        prose = {"text": "Implemented the rate-limit middleware and its tests.", "rc": 0, "is_error": False}
+        self.assertFalse(fx.limit_hit(prose))
+        self.assertTrue(fx.limit_hit({"text": "You've hit your 5-hour limit", "rc": 1}))
+        self.assertTrue(fx.limit_hit({"text": "usage limit reached", "rc": 0, "is_error": True}))
+
+    def test_child_sessions_keep_auth_and_provider_env(self):
+        for k in ("CLAUDE_CODE_OAUTH_TOKEN", "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX",
+                  "CLAUDE_CODE_SKIP_BEDROCK_AUTH", "ANTHROPIC_API_KEY"):
+            self.assertFalse(fx.is_session_marker(k), k)
+        for k in ("CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_SSE_PORT", "CLAUDE_PID"):
+            self.assertTrue(fx.is_session_marker(k), k)
+
+    def test_a_held_task_with_a_live_runner_keeps_its_slot(self):
+        self.factory([task("h")], {})
+        f = fx.Factory(self.fdir)
+        sd = self.fdir / "state" / "h"
+        sd.mkdir(parents=True)
+        (sd / "status.json").write_text(json.dumps({"state": "implementing", "pid": os.getpid()}))
+        (sd / "hold").touch()
+        self.assertEqual(fx.task_state(f, "h")[0], "implementing")
+        r = self.cli("retry", str(self.fdir), "h")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("still running", r.stderr)
+        (sd / "status.json").write_text(json.dumps({"state": "implementing", "pid": None}))
+        self.assertEqual(fx.task_state(f, "h")[0], "held")
+
+    def test_retry_after_running_out_of_rounds_grants_more(self):
+        self.factory([task("r", max_review_rounds=1)], {"r": {"verdicts": ["REQUEST_CHANGES", "APPROVE"]}})
+        self.assertEqual(self.cli("run", str(self.fdir)).returncode, 10)
+        self.assertIn("granted 2 more", self.cli("retry", str(self.fdir), "r").stdout)
+        r = self.cli("run", str(self.fdir))
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_a_head_that_never_matches_stops_after_a_short_streak(self):
+        self.factory([task("n")], {"n": {"impl": "no_head"}})
+        r = self.cli("run", str(self.fdir))
+        self.assertEqual(r.returncode, 10, r.stdout)
+        sd = self.fdir / "state" / "n"
+        st = json.loads((sd / "status.json").read_text())
+        self.assertEqual(st["state"], "needs_owner")
+        self.assertIn("3 times in a row", st["reason"])
+        self.assertFalse(list(sd.glob("review-r*.json")))  # no review was spent on an unknown head
+
+    def test_salvage_ignores_json_that_is_not_a_result(self):
+        sample = 'Here is the reducer:\n```json\n{"state": "loading", "items": []}\n```'
+        self.assertIsNone(fx.extract_json_with(sample, "state"))
+        self.assertEqual(fx.extract_json_with(sample + '\n{"state": "ready_for_review", "head": "x"}',
+                                              "state")["state"], "ready_for_review")
+        self.assertIsNone(fx.extract_json_with('{"verdict": "maybe"}', "verdict"))
+
+    def test_only_one_scheduler_holds_the_lock(self):
+        import fcntl
+        self.factory([task("a")], {})
+        f = fx.Factory(self.fdir)
+        with open(f.state / "scheduler.lock", "a") as held:
+            fcntl.flock(held, fcntl.LOCK_EX)
+            r = self.cli("run", str(self.fdir))
+        self.assertEqual(r.returncode, 3)
+        self.assertIn("another scheduler", r.stderr)
+
+    def test_retrying_an_approved_task_keeps_it_approved(self):
+        self.factory([task("a")], {}, merge={"mode": "pr-manual", "target": "main"})
+        self.assertEqual(self.cli("run", str(self.fdir)).returncode, 0)
+        self.cli("retry", str(self.fdir), "a")
+        self.assertEqual(self.cli("task", str(self.fdir), "a").returncode, 0)
+        st = json.loads((self.fdir / "state" / "a" / "status.json").read_text())
+        self.assertEqual(st["state"], "approved")
+
+    def test_holdout_runs_in_its_own_worktree_and_cleans_up(self):
+        self.factory([task("h", holdout="test \"$(git rev-parse --abbrev-ref HEAD)\" = HEAD")], {})
+        r = self.cli("run", str(self.fdir))
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)  # detached at the approved head
+        self.assertFalse((self.fdir / "wt" / "_holdout-h").exists())
+
+
 class TestCommands(Harness):
     """The CLI surface and the pieces a full run does not reach, exercised in-process where possible."""
 
@@ -454,8 +588,12 @@ class TestCommands(Harness):
         gh.write_text("#!/bin/sh\necho \"$FAKE_GH\"\n")
         gh.chmod(0o755)
         env = {"PATH": f"{bindir}{os.pathsep}{os.environ['PATH']}"}
-        with unittest.mock.patch.dict(os.environ, {**env, "FAKE_GH": '{"state": "MERGED", "mergeCommit": '
-                                                                      '{"oid": "abc123"}}'}):
+        merged = {"state": "MERGED", "mergeCommit": {"oid": "abc123"}, "headRefName": "feat/a",
+                  "headRefOid": "deadbeef"}
+        for wrong in ({"headRefName": "feat/other"}, {"headRefOid": "cafe"}):  # someone else's merged PR
+            with unittest.mock.patch.dict(os.environ, {**env, "FAKE_GH": json.dumps({**merged, **wrong})}):
+                self.assertIsNone(fx.merged_into_target(f, "a", {"pr": 7, "head": "deadbeef"}))
+        with unittest.mock.patch.dict(os.environ, {**env, "FAKE_GH": json.dumps(merged)}):
             self.assertEqual(fx.merged_into_target(f, "a", {"pr": 7, "head": "deadbeef"}), "abc123")
             states, detail = {"a": "approved", "b": "pending"}, {"a": {"pr": 7}, "b": {}}
             (self.fdir / "state" / "a").mkdir(parents=True, exist_ok=True)
@@ -487,16 +625,20 @@ class TestCommands(Harness):
 
     def test_lock_waits_for_the_holder(self):
         import fcntl
-        import threading
         self.factory([task("a")], {})
         lock = fx.Factory(self.fdir).lock_path()
         fd = os.open(lock, os.O_RDWR | os.O_CREAT)
         fcntl.flock(fd, fcntl.LOCK_EX)
-        threading.Timer(1.0, lambda: fcntl.flock(fd, fcntl.LOCK_UN)).start()
-        r = self.cli("lock", str(self.fdir), "--", "true")
-        os.close(fd)
-        self.assertEqual(r.returncode, 0)
-        self.assertIn("waiting for", r.stderr)
+        p = subprocess.Popen([sys.executable, str(SCRIPT), "lock", str(self.fdir), "--", "true"],
+                             stderr=subprocess.PIPE, text=True, env=self.env)
+        try:
+            first = p.stderr.readline()  # blocks until the child reports that it is waiting: no timing race
+        finally:
+            fcntl.flock(fd, fcntl.LOCK_UN)
+            os.close(fd)
+        p.communicate(timeout=60)
+        self.assertEqual(p.returncode, 0)
+        self.assertIn("waiting for", first)
 
 
 class TestUnits(unittest.TestCase):
@@ -572,7 +714,7 @@ class TestUnits(unittest.TestCase):
         q = tmp / "q.md"
         q.write_text("FACTORY-ROLE: plan-review OUT=%s ROUND=1" % (tmp / "ans.json"))
         with unittest.mock.patch.dict(os.environ, {"FACTORY_BIN_CLAUDE": "/usr/bin/true"}), \
-                unittest.mock.patch("sys.stdout", new=open(os.devnull, "w")):
+                contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(fx.main(["ask", str(tmp), "review", str(q), "--cwd", str(tmp)]), 0)
             self.assertEqual(fx.main(["supervise", str(tmp)]), 0)
 

@@ -108,7 +108,7 @@ using the module **slug**:
 /100x db
 ```
 
-Or switch to `profile` mode (`100xprism optimize --skills=profile`) to make all 28 native,
+Or switch to `profile` mode (`100xprism optimize --skills=profile`) to make all 29 native,
 including the short aliases `/fix`, `/grill`, `/query`, `/context` and `/update-claude`.
 
 Useful arguments:
@@ -161,7 +161,7 @@ use Codex `/plugins`.
 ### Pi
 
 Pi indexes every skill it finds, so 100xPrism installs the must-have set plus
-`100x-resolver` rather than all 68.
+`100x-resolver` rather than all 69.
 
 ```bash
 # As a Pi package (Pi runs npm prepare → emit-pi-package)

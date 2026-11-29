@@ -64,7 +64,7 @@ Run the Claude Code adapter as a smoke test — it surfaces frontmatter errors a
 ./adapters/claude-code.sh
 ```
 
-Expected output reports `13 skills` plus the `/100x` route and `56 catalog module(s)`
+Expected output reports `13 skills` plus the `/100x` route and `57 catalog module(s)`
 in the default must mode (or whatever the current totals are — an alias is written only
 when the command name differs from the slug, e.g.
 `fix-bugs` → `/fix`; a same-name alias would double-list the module and pay its

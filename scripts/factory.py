@@ -37,6 +37,7 @@ import fnmatch
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -141,6 +142,7 @@ VENDORS = {
     },
 }
 ROLES = ("impl", "review", "red_review", "plan_review", "supervisor")
+MERGE_MODES = ("local", "pr-admin", "pr-manual")
 # Roles whose sessions run with write access: reviewers write their own verdict file. Only red_review (via `ask`)
 # is read-only. Keep this in step with the write= argument at each call site.
 WRITE_ROLES = ("impl", "supervisor", "review", "plan_review")
@@ -216,6 +218,15 @@ SESSION_KEYS = ("session_id", "thread_id", "sessionId", "chatId", "conversation_
 TERMINAL_EVENTS = {"result", "turn.completed", "agent_end", "turn.failed", "error"}
 # Real-world wording varies ("You've hit your 5-hour limit · resets 8:30pm", "usage limit reached", "rate limit").
 LIMIT_RE = re.compile(r"hit your [\w\- ]{0,24}limit|usage limit|rate[- ]limit|quota exceeded", re.I)
+HEX40 = re.compile(r"[0-9a-f]{40}")
+TASK_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
+
+
+def limit_hit(r: dict) -> bool:
+    """A usage limit is an errored invocation whose message names a limit. A model that merely writes about rate
+    limiting (say, while implementing rate-limit middleware) must not stall the whole factory."""
+    failed = r.get("is_error") or r.get("rc") not in (0, None)
+    return bool(failed and LIMIT_RE.search(r.get("text", "")[:600]))
 
 
 def parse_stream(lines) -> dict:
@@ -261,14 +272,23 @@ def parse_stream(lines) -> dict:
     return out
 
 
+KEEP_CLAUDE_ENV = re.compile(r"CLAUDE_CODE_(USE_|SKIP_|.*(AUTH|TOKEN|API_KEY|PROVIDER|REGION|MAX_OUTPUT))")
+
+
+def is_session_marker(k: str) -> bool:
+    if k in ("CLAUDECODE", "CLAUDE_PID", "CLAUDE_EFFORT"):
+        return True
+    return k.startswith("CLAUDE_CODE_") and not KEEP_CLAUDE_ENV.match(k)
+
+
 def run_agent(cfg: dict, agent: dict, prompt: str, *, cwd, log: Path, write: bool, add_dirs=(),
               session=None, resume=False, name=None) -> dict:
     """Run one invocation, append its raw stream to `log`, and return the parsed digest."""
     argv = build_argv(cfg, agent, prompt, write=write, add_dirs=add_dirs, session=session, resume=resume,
                       name=name)
     # Child-session markers inherited from a parent Claude Code disable transcript saving, breaking --resume.
-    env = {k: v for k, v in os.environ.items()
-           if not (k.startswith("CLAUDE_CODE_") or k in ("CLAUDECODE", "CLAUDE_PID", "CLAUDE_EFFORT"))}
+    # Auth and provider settings (CLAUDE_CODE_OAUTH_TOKEN, CLAUDE_CODE_USE_BEDROCK, ...) must survive.
+    env = {k: v for k, v in os.environ.items() if not is_session_marker(k)}
     env.update({str(k): str(v) for k, v in (agent.get("env") or {}).items()})
     lines = []
     with open(log, "a") as logf:
@@ -334,6 +354,12 @@ def validate(cfg: dict) -> list[str]:
         errs.append(f"duplicate branch {b}")
     known = set(ids)
     for t in tasks:
+        if t.get("id") and not TASK_ID.fullmatch(str(t["id"])):
+            errs.append(f"task id {t['id']!r}: use letters, digits, '.', '_' and '-' only")
+        if str(t.get("branch", "")).startswith("-") or any(c.isspace() for c in str(t.get("branch", ""))):
+            errs.append(f"task {t.get('id')}: invalid branch {t.get('branch')!r}")
+        if t.get("merge") is not None and t["merge"] not in MERGE_MODES:
+            errs.append(f"task {t.get('id')}: unknown merge {t['merge']!r} (use one of {', '.join(MERGE_MODES)})")
         for k in ("id", "branch", "brief"):
             if not t.get(k):
                 errs.append(f"task {t.get('id')}: missing {k}")
@@ -363,7 +389,7 @@ def validate(cfg: dict) -> list[str]:
                             f"\"allow_unsandboxed\": [\"{tool}\"]")
                 break
     mode = (cfg.get("merge") or {}).get("mode", DEFAULTS["merge"]["mode"])
-    if mode not in ("local", "pr-admin", "pr-manual"):
+    if mode not in MERGE_MODES:
         errs.append(f"unknown merge.mode {mode}")
     app = cfg.get("terminal_app", DEFAULTS["terminal_app"])
     if app not in TERMINAL_APPS:
@@ -469,7 +495,8 @@ def task_state(f: Factory, tid: str):
     sd = f.state / tid
     st = load(sd / "status.json", {}) or {}
     s = st.get("state", "pending")
-    if (sd / "hold").exists() and s != "done":
+    active = s not in ("pending", "done", "needs_owner", "failed", "approved")
+    if (sd / "hold").exists() and s != "done" and not (active and alive(st.get("pid"))):
         return "held", st
     launched = sd / "launched"
     fresh = launched.exists() and time.time() - launched.stat().st_mtime < LAUNCH_GRACE
@@ -491,6 +518,11 @@ def unblocks_dependents(state: str) -> bool:
     return state == "done"
 
 
+def file_digest(p: Path) -> str:
+    import hashlib
+    return hashlib.sha256(p.read_bytes()).hexdigest()
+
+
 def merged_into_target(f: Factory, tid: str, st: dict) -> str | None:
     """The merge commit if an approved task's work has reached its target branch, else None.
 
@@ -500,14 +532,17 @@ def merged_into_target(f: Factory, tid: str, st: dict) -> str | None:
     target = t.get("merge_target") or f.cfg["merge"].get("target") or t.get("base") or f.cfg["base"]
     pr, head = st.get("pr"), st.get("head")
     if pr and shutil.which("gh"):
-        r = subprocess.run(["gh", "pr", "view", str(pr), "--json", "state,mergeCommit"], cwd=f.repo,
-                           capture_output=True, text=True)
+        r = subprocess.run(["gh", "pr", "view", str(pr), "--json", "state,mergeCommit,headRefName,headRefOid"],
+                           cwd=f.repo, capture_output=True, text=True)
         if r.returncode == 0:
             try:
                 j = json.loads(r.stdout)
             except ValueError:
                 j = {}
             if j.get("state") == "MERGED":
+                # the PR number comes from an agent: accept it only for this task's branch at the approved head
+                if j.get("headRefName") != t["branch"] or (head and j.get("headRefOid") != head):
+                    return None
                 return (j.get("mergeCommit") or {}).get("oid") or "merged"
             if j.get("state") in ("OPEN", "CLOSED"):
                 return None
@@ -584,8 +619,14 @@ def terminal_app(cfg: dict) -> str:
     return app
 
 
-def terminal_script(app: str, cmd: str) -> str:
-    """AppleScript that opens a new window of `app` running `cmd` (already escaped for a double-quoted string)."""
+def applescript_str(text: str) -> str:
+    """Escape text for the inside of an AppleScript double-quoted string."""
+    return text.replace("\\", "\\\\").replace('"', '\\"')
+
+
+def terminal_script(app: str, shell_cmd: str) -> str:
+    """AppleScript that opens a new window of `app` running `shell_cmd` (a shell-quoted command line)."""
+    cmd = applescript_str(shell_cmd)
     if app == "iTerm":
         return ('tell application "iTerm"\n  activate\n  set w to (create window with default profile)\n'
                 f'  tell current session of w to write text "{cmd}"\nend tell')
@@ -598,8 +639,9 @@ def launch(f: Factory, tid: str):
     (sd / "launched").touch()
     me = str(Path(__file__).resolve())
     if f.cfg["launcher"] == "terminal":
-        cmd = (f"printf '\\033]0;factory: {tid}\\007'; {sys.executable} {me} task {f.root} {tid}; "
-               f"echo '[factory] {tid} runner exited'; exit")
+        q = shlex.quote
+        cmd = (f"{q(sys.executable)} {q(me)} task {q(str(f.root))} {q(tid)}; "
+               f"echo {q(f'[factory] {tid} runner exited')}; exit")
         subprocess.run(["osascript", "-e", terminal_script(terminal_app(f.cfg), cmd)], check=True,
                        capture_output=True)
     else:
@@ -611,11 +653,20 @@ def launch(f: Factory, tid: str):
 
 def cmd_run(f: Factory) -> int:
     pidf = f.state / "scheduler.pid"
-    if pidf.exists() and alive(pidf.read_text().strip()):
+    lockf = open(f.state / "scheduler.lock", "a")
+    try:
+        fcntl.flock(lockf, fcntl.LOCK_EX | fcntl.LOCK_NB)  # released by the OS if this process dies
+    except BlockingIOError:
+        lockf.close()
+        print("another scheduler is running", file=sys.stderr)
+        return 3
+    if pidf.exists() and alive(pidf.read_text().strip()) and pidf.read_text().strip() != str(os.getpid()):
+        lockf.close()  # a scheduler from before the lock existed
         print("another scheduler is running", file=sys.stderr)
         return 3
     errs = validate(f.cfg)
     if errs:
+        lockf.close()
         print("invalid factory:\n  " + "\n  ".join(errs), file=sys.stderr)
         return 4
     pidf.write_text(str(os.getpid()))
@@ -669,6 +720,7 @@ def cmd_run(f: Factory) -> int:
             time.sleep(POLL)
     finally:
         pidf.unlink(missing_ok=True)
+        lockf.close()
 
 
 # ----------------------------------------------------------------------------- one task
@@ -679,8 +731,13 @@ def git(*args, cwd, check=True):
     return r.stdout.strip()
 
 
+VALID_VALUES = {"state": {"ready_for_review", "needs_owner", "failed", "merged"},
+                "verdict": {"APPROVE", "REQUEST_CHANGES", "STALE"}}
+
+
 def extract_json_with(text: str, key: str) -> dict | None:
-    """Last JSON object in `text` that contains `key` (fenced or bare)."""
+    """Last JSON object in `text` whose `key` holds a value the factory understands (fenced or bare). A code
+    sample that merely has a `state` field is not mistaken for a result."""
     cands = re.findall(r"```(?:json)?\s*(\{.*?\})\s*```", text or "", re.S)
     cands += re.findall(r"(\{[^{}]*\"" + re.escape(key) + r"\"[^{}]*(?:\{[^{}]*\}[^{}]*)*\})", text or "", re.S)
     for c in reversed(cands):
@@ -688,7 +745,7 @@ def extract_json_with(text: str, key: str) -> dict | None:
             j = json.loads(c)
         except Exception:
             continue
-        if isinstance(j, dict) and key in j:
+        if isinstance(j, dict) and key in j and (key not in VALID_VALUES or j[key] in VALID_VALUES[key]):
             return j
     return None
 
@@ -712,6 +769,8 @@ class Task:
         self.wt = f.root / "wt" / tid
         self.base = self.t.get("base") or f.cfg["base"]
         self.merge_mode = (self.t.get("merge") or f.cfg["merge"]["mode"])
+        if self.merge_mode not in MERGE_MODES:
+            raise ValueError(f"task {tid}: unknown merge mode {self.merge_mode!r}")
         self.target = self.t.get("merge_target") or f.cfg["merge"].get("target") or self.base
         self.meta_p = self.sd / "meta.json"
         self.meta = load(self.meta_p, {}) or {}
@@ -776,7 +835,10 @@ class Task:
         mwt = self.f.root / "wt" / "_merge"
         if not mwt.exists():
             git("worktree", "add", "--detach", str(mwt), self.target, cwd=repo)
+        git("merge", "--abort", cwd=str(mwt), check=False)  # a runner killed mid-merge leaves MERGE_HEAD
+        git("reset", "-q", "--hard", cwd=str(mwt), check=False)
         git("checkout", "-q", "--detach", self.target, cwd=str(mwt))
+        before = git("rev-parse", f"refs/heads/{self.target}", cwd=repo)
         r = subprocess.run(["git", "merge", "--no-ff", "--no-edit", "-m",
                             f"Merge {self.t['branch']} ({self.id}) approved at {head[:12]}", head],
                            cwd=str(mwt), capture_output=True, text=True)
@@ -795,7 +857,7 @@ class Task:
             if r.returncode != 0:
                 return False, r.stdout + r.stderr
         else:
-            git("update-ref", f"refs/heads/{self.target}", sha, cwd=repo)
+            git("update-ref", f"refs/heads/{self.target}", sha, before, cwd=repo)
         return True, sha
 
     def checkout_of(self, branch: str) -> str | None:
@@ -824,7 +886,7 @@ class Task:
                 "MERGE": self.merge_policy_text(), "MERGE_MODE": self.merge_mode, "BRIEF": self.t["brief"],
                 "STATE": str(self.sd), "FACTORY": str(self.f.root), "LOCK": f"{sys.executable} "
                 f"{Path(__file__).resolve()} lock {self.f.root} --", "PROJECT_RULES": self.f.project_rules(),
-                "ASK": f"{sys.executable} {Path(__file__).resolve()} ask {self.f.root}",
+                "ASK": f"{sys.executable} {Path(__file__).resolve()} ask {self.f.root} --task {self.id}",
                 "RED_REVIEWER": "{tool}:{model}".format(**{"model": "(cli default)",
                                                            **agent_for(self.f.cfg, "red_review", self.t)})}
         subs.update({k: str(v) for k, v in extra.items()})
@@ -864,7 +926,7 @@ class Task:
             if r.get("session") and mode == "discovered" and not s.get("id"):
                 s["id"] = r["session"]
             s["started"] = True
-            if not LIMIT_RE.search(r.get("text", "")[:400]):
+            if not limit_hit(r):
                 s["worked"] = True
             self.save_meta()
             return r
@@ -882,7 +944,7 @@ class Task:
                 self.bump("salvaged_outputs")
                 break
             text = r.get("text", "")
-            if LIMIT_RE.search(text):
+            if limit_hit(r):
                 # A usage limit is never a crash. If it hit before the conversation did any work,
                 # restart from the original prompt instead of resuming a session that may not exist.
                 self.sleep_until_reset(text)
@@ -954,13 +1016,20 @@ class Task:
         cmd = self.t.get("holdout")
         if not cmd:
             return True, ""
-        git("checkout", "-q", head, cwd=str(self.wt), check=False)
-        r = subprocess.run(cmd, shell=True, cwd=str(self.wt), capture_output=True, text=True,
-                           timeout=int(self.t.get("holdout_timeout", 1800)))
-        git("checkout", "-q", self.t["branch"], cwd=str(self.wt), check=False)
-        out = (r.stdout + r.stderr)[-3000:]
+        # A fresh detached worktree at the approved head: the implementer's tree may be dirty or moved on.
+        hwt = self.f.root / "wt" / f"_holdout-{self.id}"
+        git("worktree", "remove", "--force", str(hwt), cwd=self.f.repo, check=False)
+        git("worktree", "add", "--detach", "-f", str(hwt), head, cwd=self.f.repo)
+        try:
+            r = subprocess.run(cmd, shell=True, cwd=str(hwt), capture_output=True, text=True,
+                               timeout=int(self.t.get("holdout_timeout", 1800)))
+            ok, out = r.returncode == 0, (r.stdout + r.stderr)[-3000:]
+        except subprocess.TimeoutExpired as e:
+            ok, out = False, f"holdout timed out after {e.timeout}s"
+        finally:
+            git("worktree", "remove", "--force", str(hwt), cwd=self.f.repo, check=False)
         (self.sd / f"holdout-{head[:12]}.log").write_text(out)
-        return r.returncode == 0, out
+        return ok, out
 
 
     # -- state machine
@@ -971,7 +1040,28 @@ class Task:
         self.status("starting")
         self.ensure_worktree()
         crashes = 0
-        max_rounds = int(self.t.get("max_review_rounds") or self.f.cfg["max_review_rounds"])
+        # `retry` after running out of rounds grants extra_rounds, so a retry is never a no-op
+        max_rounds = (int(self.t.get("max_review_rounds") or self.f.cfg["max_review_rounds"])
+                      + int(self.meta.get("extra_rounds", 0)))
+        max_stale = 2
+
+        def sent_back_stale(rnd, why):
+            """The head under review is not the branch's real tip. Costs no round, but a streak needs the owner."""
+            self.meta["stale_streak"] = self.meta.get("stale_streak", 0) + 1
+            self.clear_result()
+            if self.meta["stale_streak"] > max_stale:
+                self.meta["round"] -= 1
+                self.save_meta()
+                self.status("needs_owner", reason=f"{why}, {max_stale + 1} times in a row", owner_actions=[
+                    f"check that {self.t['branch']} is committed{'' if self.merge_mode == 'local' else ' and pushed'}"
+                    f", then `retry {self.id}`"])
+                return True
+            self.meta.update(phase="fix", round=self.meta["round"] - 1, fix_msg=(
+                f"{why}. Make sure everything is committed{'' if self.merge_mode == 'local' else ' and pushed'}, "
+                "then rewrite result.json with state ready_for_review and the full 40-character head SHA of "
+                f"{self.t['branch']}."))
+            self.save_meta()
+            return False
 
         def crashed(what):
             nonlocal crashes
@@ -999,15 +1089,15 @@ class Task:
                     self.meta.update(phase="review", round=self.meta["round"] + 1)
                     self.save_meta()
                     continue
-                if s == "merged":
-                    self.meta["phase"] = "done"
-                    self.save_meta()
-                    continue
+                if s == "merged":  # only the merge step may merge, and only after an independent APPROVE
+                    s, res = "failed", {**res, "summary": "the implementer reported `merged` before an independent "
+                                                          "APPROVE; the factory does not accept self-declared merges"}
                 self.meta["phase"] = "impl" if ph == "impl" else "fix"
                 self.save_meta()
                 self.status(s if s in ("needs_owner", "failed") else "failed",
                             reason=res.get("summary") or f"result state {s}",
                             owner_actions=res.get("owner_actions", []), pr=res.get("pr"), head=res.get("head"))
+                self.clear_result()  # a retry must wait for a fresh result, not re-read this one
                 return 2
 
             if ph == "review":
@@ -1018,8 +1108,25 @@ class Task:
                 res = self.result() or {}
                 self.status("reviewing", pr=res.get("pr"), head=res.get("head"))
                 rp = self.sd / f"review-r{rnd}.json"
+                trusted = self.meta.setdefault("trusted_reviews", {})
+                if rp.exists() and trusted.get(str(rnd)) != file_digest(rp):
+                    # not written by a review session this runner started (e.g. by the implementer): discard it
+                    rp.rename(self.sd / f"review-r{rnd}.untrusted.{time.time_ns()}.json")
+                    self.bump("untrusted_outputs")
+                tip = git("rev-parse", "-q", "--verify", f"refs/heads/{self.t['branch']}", cwd=self.f.repo,
+                          check=False)
+                head = str(res.get("head") or "")
+                if not rp.exists() and (not HEX40.fullmatch(head) or head != tip):
+                    # no review is spent on a head that is not the branch's real tip
+                    if sent_back_stale(rnd, f"result.json names head {head or '(none)'!r}, but {self.t['branch']} "
+                                            f"is at {tip[:12] or '(missing)'}"):
+                        return 2
+                    continue
                 if not rp.exists():
                     self.run_review(rnd, res)
+                    if rp.exists():
+                        trusted[str(rnd)] = file_digest(rp)
+                        self.save_meta()
                 rev = load(rp)
                 if not rev:
                     if crashed(f"review r{rnd}"):
@@ -1027,7 +1134,8 @@ class Task:
                     continue
                 crashes = 0
                 v = rev.get("verdict")
-                if v == "APPROVE" and rev.get("head") == res.get("head"):
+                if v == "APPROVE" and rev.get("head") == res.get("head") == tip:
+                    self.meta["stale_streak"] = 0
                     ok, out = self.run_holdout(rev["head"])
                     if not ok:
                         self.bump("holdout_failures")
@@ -1042,17 +1150,16 @@ class Task:
                     self.meta.update(phase="merge", approved_head=rev["head"])
                     self.save_meta()
                     continue
-                self.clear_result()
                 if v == "STALE" or (v == "APPROVE"):
                     rp.rename(self.sd / f"review-r{rnd}.stale.json")
-                    self.meta["fix_msg"] = (f"The reviewer saw a head that does not match result.json (see "
-                                            f"{self.sd}/review-r{rnd}.stale.json). Make sure everything is committed"
-                                            f"{'' if self.merge_mode == 'local' else ' and pushed'}, then rewrite "
-                                            "result.json with the true head and state ready_for_review.")
-                    self.meta["round"] -= 1
-                else:
-                    self.meta["fix_msg"] = self.fill(self.f.prompt_template("fix.md"), ROUND=rnd,
-                                                     HEAD=rev.get("head"), FINDINGS=str(rp))
+                    if sent_back_stale(rnd, f"The reviewer saw a head that does not match result.json (see "
+                                            f"{self.sd}/review-r{rnd}.stale.json)"):
+                        return 2
+                    continue
+                self.clear_result()
+                self.meta["stale_streak"] = 0
+                self.meta["fix_msg"] = self.fill(self.f.prompt_template("fix.md"), ROUND=rnd,
+                                                 HEAD=rev.get("head"), FINDINGS=str(rp))
                 self.meta["phase"] = "fix"
                 self.save_meta()
                 continue
@@ -1096,6 +1203,13 @@ class Task:
                         return 1
                     continue
                 if res.get("state") == "merged":
+                    sha = merged_into_target(self.f, self.id, {"pr": res.get("pr"), "head": head})
+                    if not sha:
+                        self.status("needs_owner", reason=f"the merge step reported merged, but approved head "
+                                    f"{head[:12]} is not on {self.target}", owner_actions=[
+                                        f"check PR {res.get('pr')} and {self.target}, then `retry {self.id}`"])
+                        return 2
+                    save(self.sd / "result.json", {**res, "merge_sha": sha})
                     self.meta["phase"] = "done"
                     self.save_meta()
                     continue
@@ -1106,6 +1220,12 @@ class Task:
                 self.status(res.get("state", "failed"), reason=res.get("summary"),
                             owner_actions=res.get("owner_actions", []))
                 return 2
+
+            if ph == "approved":
+                res = self.result() or {}
+                self.status("approved", pr=res.get("pr"), head=self.meta.get("approved_head"),
+                            summary="independent APPROVE recorded; waiting for a human merge")
+                return 0
 
             if ph == "done":
                 res = self.result() or {}
@@ -1126,6 +1246,10 @@ def cmd_review_plan(f: Factory) -> int:
     rnd = (rounds[-1] + 1) if rounds else 1
     prev = "\n".join(str(f.root / f"plan-review-r{r}.json") for r in rounds) or "(none)"
     out = f.root / f"plan-review-r{rnd}.json"
+    errs = validate(f.cfg)
+    if errs:
+        print("invalid factory:\n  " + "\n  ".join(errs), file=sys.stderr)
+        return 4
     a = analyse(f.cfg)
     warns = warnings(f.cfg)
     prompt = (f.prompt_template("plan-review.md")
@@ -1149,9 +1273,9 @@ def cmd_review_plan(f: Factory) -> int:
     return 0 if rev.get("verdict") == "APPROVE" else 5
 
 
-def cmd_ask(f: Factory, role: str, prompt_file: str, cwd: str | None) -> int:
+def cmd_ask(f: Factory, role: str, prompt_file: str, cwd: str | None, task: str | None = None) -> int:
     """One-shot, read-only question to the agent configured for `role` (used for red-test approval)."""
-    agent = agent_for(f.cfg, role)
+    agent = agent_for(f.cfg, role, f.tasks.get(task) if task else None)
     prompt = Path(prompt_file).read_text() if prompt_file != "-" else sys.stdin.read()
     log = f.state / f"ask-{role}-{time.time_ns()}.log"
     r = run_agent(f.cfg, agent, prompt, cwd=cwd or os.getcwd(), log=log, write=False, add_dirs=[f.state])
@@ -1166,17 +1290,16 @@ def cmd_supervise(f: Factory) -> int:
               .replace("{{SELF}}", f"{sys.executable} {Path(__file__).resolve()}"))
     argv = build_argv(f.cfg, agent, prompt, write=True, add_dirs=[f.root])
     if f.cfg["launcher"] == "terminal":
-        import shlex
-        cmd = " ".join(shlex.quote(x) for x in argv).replace("\\", "\\\\").replace('"', '\\"')
+        cmd = f"cd {shlex.quote(f.repo)}; " + " ".join(shlex.quote(x) for x in argv)
         app = terminal_app(f.cfg)
-        subprocess.run(["osascript", "-e", terminal_script(app, f"cd {f.repo}; {cmd}")], check=True,
-                       capture_output=True)
+        subprocess.run(["osascript", "-e", terminal_script(app, cmd)], check=True, capture_output=True)
         print(f"supervisor ({agent.get('tool')}:{agent.get('model')}) launched in a new {app} window")
         return 0
     with open(f.state / "supervisor.log", "a") as log:
         p = subprocess.Popen(argv, cwd=f.repo, stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
                              start_new_session=True)
-    print(json.dumps({"supervisor_pid": p.pid, "agent": agent, "log": str(f.state / "supervisor.log")}))
+    shown = {**agent, "env": sorted(agent["env"])} if agent.get("env") else agent  # names only, never values
+    print(json.dumps({"supervisor_pid": p.pid, "agent": shown, "log": str(f.state / "supervisor.log")}))
     return 0
 
 
@@ -1262,7 +1385,7 @@ def task_metrics(sd: Path, tid: str, deps: list) -> dict:
     toks = lambda rs: sum(int(r.get("tokens") or 0) for r in rs)
     reviews = []
     for p in sorted(sd.glob("review-r*.json"), key=lambda p: int(re.findall(r"\d+", p.name)[0])):
-        if ".stale" in p.name:
+        if ".stale" in p.name or ".untrusted" in p.name:
             continue
         r = load(p, {}) or {}
         reviews.append({"round": int(re.findall(r"\d+", p.name)[0]), "verdict": r.get("verdict"),
@@ -1439,6 +1562,7 @@ def main(argv=None) -> int:
     p.add_argument("role", choices=ROLES)
     p.add_argument("prompt_file")
     p.add_argument("--cwd")
+    p.add_argument("--task")
     for c in ("review-plan", "run", "status", "supervise"):
         sub.add_parser(c).add_argument("dir")
     p = sub.add_parser("check")
@@ -1494,7 +1618,7 @@ def main(argv=None) -> int:
     if a.cmd == "review-plan":
         return cmd_review_plan(f)
     if a.cmd == "ask":
-        return cmd_ask(f, a.role, a.prompt_file, a.cwd)
+        return cmd_ask(f, a.role, a.prompt_file, a.cwd, a.task)
     if a.cmd == "supervise":
         return cmd_supervise(f)
     if a.cmd == "run":
@@ -1507,9 +1631,27 @@ def main(argv=None) -> int:
         return cmd_lock(f, argv2)
     sd = f.state / a.id
     if a.cmd == "retry":
+        if a.id not in f.tasks:
+            print(f"unknown task {a.id}", file=sys.stderr)
+            return 1
+        st = load(sd / "status.json", {}) or {}
+        if st.get("state") not in ("pending", "done", "needs_owner", "failed", "approved") and alive(st.get("pid")):
+            print(f"{a.id} is still running (pid {st['pid']}); a second runner would share its worktree",
+                  file=sys.stderr)
+            return 1
         for n in ("hold", "launched"):
             (sd / n).unlink(missing_ok=True)
-        st = load(sd / "status.json", {}) or {}
+        meta = load(sd / "meta.json", {}) or {}
+        t = f.tasks[a.id]
+        limit = int(t.get("max_review_rounds") or f.cfg["max_review_rounds"]) + int(meta.get("extra_rounds", 0))
+        if meta.get("phase") == "review" and int(meta.get("round", 0)) > limit:
+            meta["extra_rounds"] = int(meta.get("extra_rounds", 0)) + 2
+            save(sd / "meta.json", meta)
+            print(f"{a.id} ran out of review rounds: granted 2 more")
+        meta_stale = meta.get("stale_streak", 0)
+        if meta_stale:
+            meta["stale_streak"] = 0
+            save(sd / "meta.json", meta)
         st.update(state="pending", pid=None)
         sd.mkdir(parents=True, exist_ok=True)
         save(sd / "status.json", st)

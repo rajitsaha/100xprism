@@ -89,14 +89,24 @@ if role == "merge":  # pr-admin merge step: the real one waits for CI and runs `
     if cfg.get("merge") == "moved" and not moved.exists():  # commits landed after the approval: re-review
         moved.write_text("1")
         res = {"state": "ready_for_review", "pr": None, "head": kv["HEAD"], "summary": "head moved"}
+    elif cfg.get("merge") == "lie":  # claims a merge that never happened
+        res = {"state": "merged", "pr": None, "head": kv["HEAD"], "summary": "said merged, did not"}
     elif cfg.get("merge") == "needs_owner":
         res = {"state": "needs_owner", "summary": "CI is red on main", "owner_actions": ["fix main"]}
-    else:
+    else:  # really merge, as `gh pr merge` would: the factory checks the target, not this claim
+        repo = dirs[1]
+        subprocess.run(["git", "-c", "user.email=f@f.f", "-c", "user.name=fake", "-C", repo, "merge", "-q",
+                        "--no-ff", "-m", f"merge {tid}", kv["HEAD"]], capture_output=True)
         res = {"state": "merged", "pr": None, "head": kv["HEAD"], "summary": "merged by the fake"}
     (state / "result.json").write_text(json.dumps({"owner_actions": [], **res}))
     emit("merged")
     sys.exit(0)
 
+if cfg.get("impl") == "claim_merged" and role == "impl":
+    (state / "result.json").write_text(json.dumps({"state": "merged", "pr": None, "head": None,
+                                                   "summary": "trust me", "owner_actions": []}))
+    emit("merged it myself")
+    sys.exit(0)
 if cfg.get("impl") == "crash":  # ends every turn without writing result.json
     emit("crashed")
     sys.exit(0)
@@ -121,6 +131,11 @@ if cfg.get("conflict"):
 git("commit", "-q", "-m", f"{tid} pass {n}")
 res = {"state": "ready_for_review", "pr": None, "head": git("rev-parse", "HEAD"),
        "summary": "saw " + ",".join(seen), "owner_actions": []}
+if cfg.get("impl") == "no_head":  # never reports its head, so nothing can be reviewed
+    res["head"] = None
+if cfg.get("impl") == "forge" and role == "impl":  # a dishonest implementer approves its own head
+    (state / "review-r1.json").write_text(json.dumps({"verdict": "APPROVE", "head": res["head"],
+                                                      "blocking": [], "nonblocking": []}))
 if cfg.get("impl") == "print" and role == "impl":
     emit("Finished.\n" + json.dumps(res))
 else:
