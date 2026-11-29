@@ -39,6 +39,7 @@ import os
 import re
 import shlex
 import shutil
+import signal
 import subprocess
 import sys
 import time
@@ -226,7 +227,7 @@ def limit_hit(r: dict) -> bool:
     """A usage limit is an errored invocation whose message names a limit. A model that merely writes about rate
     limiting (say, while implementing rate-limit middleware) must not stall the whole factory."""
     failed = r.get("is_error") or r.get("rc") not in (0, None)
-    return bool(failed and LIMIT_RE.search(r.get("text", "")[:600]))
+    return bool(failed and LIMIT_RE.search(r.get("text", "")))
 
 
 def parse_stream(lines) -> dict:
@@ -523,6 +524,10 @@ def file_digest(p: Path) -> str:
     return hashlib.sha256(p.read_bytes()).hexdigest()
 
 
+class MergedUnreviewed(Exception):
+    """The task's PR was merged, but at a head the factory never approved."""
+
+
 def merged_into_target(f: Factory, tid: str, st: dict) -> str | None:
     """The merge commit if an approved task's work has reached its target branch, else None.
 
@@ -541,8 +546,11 @@ def merged_into_target(f: Factory, tid: str, st: dict) -> str | None:
                 j = {}
             if j.get("state") == "MERGED":
                 # the PR number comes from an agent: accept it only for this task's branch at the approved head
-                if j.get("headRefName") != t["branch"] or (head and j.get("headRefOid") != head):
+                if j.get("headRefName") != t["branch"]:
                     return None
+                if head and j.get("headRefOid") != head:
+                    raise MergedUnreviewed(f"PR {pr} was merged at head {str(j.get('headRefOid'))[:12]}, but the "
+                                           f"approved head is {head[:12]}: commits landed after the review")
                 return (j.get("mergeCommit") or {}).get("oid") or "merged"
             if j.get("state") in ("OPEN", "CLOSED"):
                 return None
@@ -565,7 +573,15 @@ def promote_merged(f: Factory, states: dict, detail: dict) -> list[str]:
     for tid in sorted(waited_on):
         if states[tid] != "approved":
             continue
-        sha = merged_into_target(f, tid, detail[tid])
+        try:
+            sha = merged_into_target(f, tid, detail[tid])
+        except MergedUnreviewed as e:
+            st = load(f.state / tid / "status.json", {}) or {}
+            st.update(state="needs_owner", reason=str(e), updated=now(), owner_actions=[
+                "review the commits added after approval, then mark it done or revert them"])
+            save(f.state / tid / "status.json", st)
+            states[tid], detail[tid] = "needs_owner", st
+            continue
         if not sha:
             continue
         st = load(f.state / tid / "status.json", {}) or {}
@@ -854,8 +870,8 @@ class Task:
             if git("status", "--porcelain", "--untracked-files=no", cwd=holder, check=False):
                 raise TargetCheckoutDirty(holder)
             r = subprocess.run(["git", "merge", "--ff-only", "-q", sha], cwd=holder, capture_output=True, text=True)
-            if r.returncode != 0:
-                return False, r.stdout + r.stderr
+            if r.returncode != 0:  # the merge itself succeeded; the user's checkout is in the way
+                raise TargetCheckoutDirty(holder)
         else:
             git("update-ref", f"refs/heads/{self.target}", sha, before, cwd=repo)
         return True, sha
@@ -1011,25 +1027,51 @@ class Task:
         return self.converse("review", f"review-r{rnd}", prompt, self.sd / f"review-r{rnd}.json",
                              log=f"review-r{rnd}.log", json_key="verdict", write=True, fresh=True)
 
-    def run_holdout(self, head) -> tuple[bool, str]:
-        """Hidden acceptance check: a command from factory.json the implementer never sees."""
+    def _shell(self, cmd: str, cwd: Path, timeout: int) -> tuple[int | None, str]:
+        """Run `cmd` in its own process group; on timeout kill the whole group, not just the shell."""
+        proc = subprocess.Popen(cmd, shell=True, cwd=str(cwd), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                text=True, start_new_session=True)
+        try:
+            out, _ = proc.communicate(timeout=timeout)
+            return proc.returncode, out[-3000:]
+        except subprocess.TimeoutExpired:
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            proc.communicate()
+            return None, f"timed out after {timeout}s"
+
+    def run_holdout(self, head) -> tuple[bool, str, bool]:
+        """Hidden acceptance check: a command from factory.json the implementer never sees.
+
+        Returns (passed, output, owner_problem). It runs in a clean detached worktree at the approved head, so
+        only tracked files exist; `holdout_setup` installs what the check needs (dependencies, builds). A setup
+        failure or a missing command is the owner's to fix, not the implementer's."""
         cmd = self.t.get("holdout")
         if not cmd:
-            return True, ""
-        # A fresh detached worktree at the approved head: the implementer's tree may be dirty or moved on.
+            return True, "", False
         hwt = self.f.root / "wt" / f"_holdout-{self.id}"
         git("worktree", "remove", "--force", str(hwt), cwd=self.f.repo, check=False)
         git("worktree", "add", "--detach", "-f", str(hwt), head, cwd=self.f.repo)
+        timeout = int(self.t.get("holdout_timeout", 1800))
         try:
-            r = subprocess.run(cmd, shell=True, cwd=str(hwt), capture_output=True, text=True,
-                               timeout=int(self.t.get("holdout_timeout", 1800)))
-            ok, out = r.returncode == 0, (r.stdout + r.stderr)[-3000:]
-        except subprocess.TimeoutExpired as e:
-            ok, out = False, f"holdout timed out after {e.timeout}s"
+            result = self._holdout_in(hwt, cmd, timeout)
         finally:
             git("worktree", "remove", "--force", str(hwt), cwd=self.f.repo, check=False)
-        (self.sd / f"holdout-{head[:12]}.log").write_text(out)
-        return ok, out
+        (self.sd / f"holdout-{head[:12]}.log").write_text(result[1])
+        return result
+
+    def _holdout_in(self, hwt: Path, cmd: str, timeout: int) -> tuple[bool, str, bool]:
+        setup = self.t.get("holdout_setup") or self.f.cfg.get("holdout_setup")
+        if setup:
+            rc, out = self._shell(setup, hwt, timeout)
+            if rc != 0:
+                return False, f"holdout_setup failed ({'timeout' if rc is None else f'exit {rc}'}):\n{out}", True
+        rc, out = self._shell(cmd, hwt, timeout)
+        if rc == 127:
+            return False, f"holdout command not found (exit 127):\n{out}", True
+        return rc == 0, out, False
 
 
     # -- state machine
@@ -1049,18 +1091,16 @@ class Task:
             """The head under review is not the branch's real tip. Costs no round, but a streak needs the owner."""
             self.meta["stale_streak"] = self.meta.get("stale_streak", 0) + 1
             self.clear_result()
-            if self.meta["stale_streak"] > max_stale:
-                self.meta["round"] -= 1
-                self.save_meta()
-                self.status("needs_owner", reason=f"{why}, {max_stale + 1} times in a row", owner_actions=[
-                    f"check that {self.t['branch']} is committed{'' if self.merge_mode == 'local' else ' and pushed'}"
-                    f", then `retry {self.id}`"])
-                return True
             self.meta.update(phase="fix", round=self.meta["round"] - 1, fix_msg=(
                 f"{why}. Make sure everything is committed{'' if self.merge_mode == 'local' else ' and pushed'}, "
                 "then rewrite result.json with state ready_for_review and the full 40-character head SHA of "
                 f"{self.t['branch']}."))
             self.save_meta()
+            if self.meta["stale_streak"] > max_stale:
+                self.status("needs_owner", reason=f"{why}, {max_stale + 1} times in a row", owner_actions=[
+                    f"check that {self.t['branch']} is committed{'' if self.merge_mode == 'local' else ' and pushed'}"
+                    f", then `retry {self.id}`"])
+                return True
             return False
 
         def crashed(what):
@@ -1136,7 +1176,12 @@ class Task:
                 v = rev.get("verdict")
                 if v == "APPROVE" and rev.get("head") == res.get("head") == tip:
                     self.meta["stale_streak"] = 0
-                    ok, out = self.run_holdout(rev["head"])
+                    ok, out, owner_problem = self.run_holdout(rev["head"])
+                    if owner_problem:  # the check itself is broken: the implementer cannot fix that
+                        self.status("needs_owner", reason=f"the hidden holdout could not run: {out[:300]}",
+                                    owner_actions=[f"fix holdout/holdout_setup for {self.id} in factory.json, then "
+                                                   f"`retry {self.id}`"])
+                        return 2
                     if not ok:
                         self.bump("holdout_failures")
                         self.clear_result()
@@ -1178,9 +1223,10 @@ class Task:
                     try:
                         ok, info = self.local_merge(head)
                     except TargetCheckoutDirty as e:
-                        self.status("needs_owner", reason=f"{self.target} is checked out at {e} with uncommitted "
-                                    "changes; the approved merge was NOT applied", owner_actions=[
-                                        f"commit or stash the changes in {e}, then `retry {self.id}`"])
+                        self.status("needs_owner", reason=f"{self.target} is checked out at {e} with local changes "
+                                    "(uncommitted, or untracked files the merge would overwrite); the approved merge "
+                                    "was NOT applied", owner_actions=[
+                                        f"commit, stash or move the changes in {e}, then `retry {self.id}`"])
                         return 2
                     if ok:
                         save(self.sd / "result.json", {**res, "state": "merged", "merge_sha": info})
@@ -1203,7 +1249,12 @@ class Task:
                         return 1
                     continue
                 if res.get("state") == "merged":
-                    sha = merged_into_target(self.f, self.id, {"pr": res.get("pr"), "head": head})
+                    try:
+                        sha = merged_into_target(self.f, self.id, {"pr": res.get("pr"), "head": head})
+                    except MergedUnreviewed as e:
+                        self.status("needs_owner", reason=str(e), owner_actions=[
+                            "review the commits added after approval, then mark it done or revert them"])
+                        return 2
                     if not sha:
                         self.status("needs_owner", reason=f"the merge step reported merged, but approved head "
                                     f"{head[:12]} is not on {self.target}", owner_actions=[
@@ -1637,6 +1688,12 @@ def main(argv=None) -> int:
         st = load(sd / "status.json", {}) or {}
         if st.get("state") not in ("pending", "done", "needs_owner", "failed", "approved") and alive(st.get("pid")):
             print(f"{a.id} is still running (pid {st['pid']}); a second runner would share its worktree",
+                  file=sys.stderr)
+            return 1
+        launched = sd / "launched"
+        if (st.get("state", "pending") == "pending" and launched.exists()
+                and time.time() - launched.stat().st_mtime < LAUNCH_GRACE):
+            print(f"{a.id} was launched moments ago and is still starting; retry after it reports a state",
                   file=sys.stderr)
             return 1
         for n in ("hold", "launched"):

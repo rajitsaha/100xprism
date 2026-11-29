@@ -510,6 +510,7 @@ class ReviewFindings(Harness):
         self.assertEqual(st["state"], "needs_owner")
         self.assertIn("3 times in a row", st["reason"])
         self.assertFalse(list(sd.glob("review-r*.json")))  # no review was spent on an unknown head
+        self.assertEqual(json.loads((sd / "meta.json").read_text())["phase"], "fix")  # retry resumes the fix
 
     def test_salvage_ignores_json_that_is_not_a_result(self):
         sample = 'Here is the reducer:\n```json\n{"state": "loading", "items": []}\n```'
@@ -535,6 +536,73 @@ class ReviewFindings(Harness):
         self.assertEqual(self.cli("task", str(self.fdir), "a").returncode, 0)
         st = json.loads((self.fdir / "state" / "a" / "status.json").read_text())
         self.assertEqual(st["state"], "approved")
+
+    def test_a_pr_merged_after_new_commits_goes_to_the_owner(self):
+        self.factory([task("a"), task("b", ["a"])], {}, merge={"mode": "pr-manual", "target": "main"})
+        f = fx.Factory(self.fdir)
+        bindir = self.tmp / "bin"
+        bindir.mkdir()
+        (bindir / "gh").write_text("#!/bin/sh\necho '{\"state\": \"MERGED\", \"headRefName\": \"feat/a\", "
+                                   "\"headRefOid\": \"cafe\", \"mergeCommit\": {\"oid\": \"m1\"}}'\n")
+        (bindir / "gh").chmod(0o755)
+        (self.fdir / "state" / "a").mkdir(parents=True)
+        states, detail = {"a": "approved", "b": "pending"}, {"a": {"pr": 3, "head": "beef"}, "b": {}}
+        with unittest.mock.patch.dict(os.environ, {"PATH": f"{bindir}{os.pathsep}{os.environ['PATH']}"}):
+            self.assertEqual(fx.promote_merged(f, states, detail), [])
+        self.assertEqual(states["a"], "needs_owner")
+        st = json.loads((self.fdir / "state" / "a" / "status.json").read_text())
+        self.assertIn("commits landed after the review", st["reason"])
+
+    def test_holdout_setup_installs_what_the_check_needs(self):
+        self.factory([task("s", holdout="test -f built.txt", holdout_setup="touch built.txt")], {})
+        r = self.cli("run", str(self.fdir))
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_a_broken_holdout_goes_to_the_owner_not_the_implementer(self):
+        self.factory([task("x", holdout="no-such-command-xyz"), task("y", holdout="true", holdout_setup="false")],
+                     {})
+        self.assertEqual(self.cli("run", str(self.fdir)).returncode, 10)
+        for tid, why in (("x", "not found"), ("y", "holdout_setup failed")):
+            st = json.loads((self.fdir / "state" / tid / "status.json").read_text())
+            self.assertEqual(st["state"], "needs_owner", tid)
+            self.assertIn(why, st["reason"])
+        m = json.loads(self.cli("metrics", str(self.fdir), "--json").stdout)
+        self.assertEqual(m["holdout_failures"], 0)  # not counted as defects that passed review
+
+    def test_a_timed_out_holdout_kills_its_children(self):
+        self.factory([task("t")], {})
+        f = fx.Factory(self.fdir)
+        tk = fx.Task(f, "t")
+        pidfile = self.tmp / "child.pid"
+        tk.t.update(holdout=f"sleep 60 & echo $! > {pidfile}; wait", holdout_timeout=1)
+        head = git(self.repo, "rev-parse", "main").stdout.strip()
+        ok, out, owner = tk.run_holdout(head)
+        self.assertEqual((ok, owner), (False, False))
+        self.assertIn("timed out", out)
+        time.sleep(0.2)
+        self.assertFalse(fx.alive(int(pidfile.read_text())))
+
+    def test_an_untracked_clash_in_the_checkout_is_the_owners_not_a_conflict(self):
+        self.factory([task("e")], {})
+        (self.repo / "e.txt").write_text("mine, untracked\n")  # the merge would overwrite it
+        self.assertEqual(self.cli("run", str(self.fdir)).returncode, 10)
+        st = json.loads((self.fdir / "state" / "e" / "status.json").read_text())
+        self.assertEqual(st["state"], "needs_owner")
+        self.assertIn("untracked files", st["reason"])
+        m = json.loads(self.cli("metrics", str(self.fdir), "--json").stdout)
+        self.assertEqual(m["merge_conflicts"], 0)
+
+    def test_retry_refuses_a_task_that_is_still_launching(self):
+        self.factory([task("a")], {})
+        sd = self.fdir / "state" / "a"
+        sd.mkdir(parents=True)
+        (sd / "launched").touch()
+        r = self.cli("retry", str(self.fdir), "a")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("still starting", r.stderr)
+
+    def test_limit_text_late_in_plain_output_is_found(self):
+        self.assertTrue(fx.limit_hit({"text": "x\n" * 800 + "Error: usage limit reached", "rc": 1}))
 
     def test_holdout_runs_in_its_own_worktree_and_cleans_up(self):
         self.factory([task("h", holdout="test \"$(git rev-parse --abbrev-ref HEAD)\" = HEAD")], {})
@@ -590,9 +658,11 @@ class TestCommands(Harness):
         env = {"PATH": f"{bindir}{os.pathsep}{os.environ['PATH']}"}
         merged = {"state": "MERGED", "mergeCommit": {"oid": "abc123"}, "headRefName": "feat/a",
                   "headRefOid": "deadbeef"}
-        for wrong in ({"headRefName": "feat/other"}, {"headRefOid": "cafe"}):  # someone else's merged PR
-            with unittest.mock.patch.dict(os.environ, {**env, "FAKE_GH": json.dumps({**merged, **wrong})}):
-                self.assertIsNone(fx.merged_into_target(f, "a", {"pr": 7, "head": "deadbeef"}))
+        with unittest.mock.patch.dict(os.environ, {**env, "FAKE_GH": json.dumps({**merged, "headRefName": "x"})}):
+            self.assertIsNone(fx.merged_into_target(f, "a", {"pr": 7, "head": "deadbeef"}))  # another PR
+        with unittest.mock.patch.dict(os.environ, {**env, "FAKE_GH": json.dumps({**merged, "headRefOid": "cafe"})}):
+            with self.assertRaises(fx.MergedUnreviewed):  # this PR, merged at an unreviewed head
+                fx.merged_into_target(f, "a", {"pr": 7, "head": "deadbeef"})
         with unittest.mock.patch.dict(os.environ, {**env, "FAKE_GH": json.dumps(merged)}):
             self.assertEqual(fx.merged_into_target(f, "a", {"pr": 7, "head": "deadbeef"}), "abc123")
             states, detail = {"a": "approved", "b": "pending"}, {"a": {"pr": 7}, "b": {}}

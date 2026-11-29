@@ -48,6 +48,9 @@ In AI-DLC terms this covers **Construction** fully and **Inception** partially; 
    - **Briefs are the whole context.** The implementer sees only its brief and the repo. Name the contract a later task depends on, and say which task owns each shared table, interface or key.
    - **`touches`** declares the files a task will edit. The scheduler never runs two overlapping tasks at once, and `check` warns about them.
    - **`holdout`** is a hidden acceptance command. It runs after APPROVE, on the approved head, and is never shown to the implementer. This counters an agent grading its own homework.
+     - It runs in a clean detached worktree, so only tracked files exist there. Put dependency installs or builds in `holdout_setup` (per task or factory-wide), for example `npm ci`.
+     - A setup failure, or a command that is not found, goes to the owner, not the implementer. A timeout kills the check's whole process group.
+     - The check is hidden only by convention. A writing agent can read `factory.json` unless the factory runs in a sandbox, so keep holdout scripts outside the repo.
    - **Owner-gated work** (spend, flag flips, infrastructure, legal, pricing) stays out of the DAG. List it for the user instead.
 4. Choose the agents. Each role picks any vendor and model, factory-wide or per task:
    ```json
