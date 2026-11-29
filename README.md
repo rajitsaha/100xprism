@@ -12,7 +12,7 @@
 
 **One set of AI coding workflows, rendered natively for Claude Code, Cursor, Codex, Pi and Hermes, with a quality gate before every commit.**
 
-<img src="assets/100xprism-hero.svg" alt="100xPrism — one config for Claude Code, Cursor, Codex, Pi and Hermes/OpenClaw · 68 modules, 28 slash commands" width="100%" />
+<img src="assets/100xprism-hero.svg" alt="100xPrism — one config for Claude Code, Cursor, Codex, Pi and Hermes/OpenClaw · 69 modules, 29 slash commands" width="100%" />
 
 </div>
 
@@ -61,7 +61,7 @@ their files. Commit them so teammates get the same setup on clone.
 
 | | |
 |---|---|
-| **68 modules** | 28 slash commands + 40 auto-trigger skills (task-triggered playbooks: marketing, SEO, CRO, design) |
+| **69 modules** | 29 slash commands + 40 auto-trigger skills (task-triggered playbooks: marketing, SEO, CRO, design) |
 | **Quality gate** | `/gate`: tests ≥ 95% coverage, security, build, plus Docker and cloud checks when they apply |
 | **Enforcing hooks** (opt-in) | Block `git commit`/`git push` until `/gate` passes on the current tree; block obvious hard-coded secrets |
 | **2 Claude Code plugins** | GitHub and security guidance. Other plugins are listed as recommendations, never installed silently |
@@ -82,8 +82,8 @@ minimum by default:
 | Mode | Installed as native skills | Everything else |
 |---|---|---|
 | **`must`** (default) | 12 core workflows + `100x-resolver` | In a catalog on disk; loaded on demand |
-| `profile` | `must` + 18 more: the other 16 slash-command modules, `subagents`, `terminal-setup` | 38 marketing/design playbooks stay in the catalog |
-| `all` | All 68 modules | — |
+| `profile` | `must` + 19 more: the other 17 slash-command modules, `subagents`, `terminal-setup` | 38 marketing/design playbooks stay in the catalog |
+| `all` | All 69 modules | — |
 
 The 12 must-have workflows: `gate` `commit` `push` `branch` `pr` `release` `test` `lint`
 `security` `docs` `eval` `pair-loop`.
@@ -120,7 +120,7 @@ Details: [docs/token-optimization.md](docs/token-optimization.md).
 
 ## Slash commands
 
-All 28, grouped by purpose. ★ = installed natively in the default `must` mode. Run the
+All 29, grouped by purpose. ★ = installed natively in the default `must` mode. Run the
 others as `/100x <slug>` (slug in brackets where it differs), or switch to
 `--skills=profile` to get them all natively.
 
@@ -134,6 +134,7 @@ others as `/100x <slug>` (slug in brackets where it differs), or switch to
 | ★ `/push` | Gate → push → watch CI → check production health |
 | ★ `/release patch\|minor\|major` | Bump version, tag, publish to PyPI/npm/Docker Hub, verify |
 | ★ `/pair-loop` | Coder ↔ reviewer loop across Claude/Codex/Cursor/Pi, with per-round cost |
+| `/factory` | Run an epic as a software factory: task DAG → independent plan review → parallel headless sessions (any vendor/model per role) → measured |
 | `/grill` [`grill-me`] | Adversarial review before a PR |
 | `/launch` | Full deploy pipeline |
 

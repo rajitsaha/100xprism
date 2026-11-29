@@ -14,7 +14,7 @@ config, keeping current, CI templates, the token dashboard, and troubleshooting.
 
 ## How it works
 
-100xPrism ships 68 modules — markdown files with YAML frontmatter in `modules/`. Your AI
+100xPrism ships 69 modules — markdown files with YAML frontmatter in `modules/`. Your AI
 tool reads them and follows them: running commands, enforcing thresholds, looping until
 checks pass. Adapters render each module into each tool's native format:
 
@@ -95,10 +95,10 @@ Restart Claude Code in the project and run `/gate`, `/test` or `/commit`.
 
 ### Claude Code
 
-There are 28 slash commands. In the default `must` mode, 12 of them are native: `/branch` `/commit` `/pr`
+There are 29 slash commands. In the default `must` mode, 12 of them are native: `/branch` `/commit` `/pr`
 `/push` `/release` `/pair-loop` `/gate` `/test` `/lint` `/security` `/eval` `/docs`.
 
-The other 16 command modules are in the catalog. Run them through the generic route,
+The other 17 command modules are in the catalog. Run them through the generic route,
 using the module **slug**:
 
 ```
