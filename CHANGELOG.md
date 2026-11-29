@@ -9,13 +9,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 
 ### Added
 
-- **`/factory` (experimental): a software factory for multi-PR epics.** `scripts/factory.py` plans an epic as a task DAG and gets the plan approved by an independent model. It then runs each task as a headless agent session in its own git worktree, reviews every round with a fresh session pinned to the exact head SHA, runs a hidden holdout check in a clean worktree (with an optional `holdout_setup`), and merges per policy (`local`, `pr-admin` or `pr-manual`). Any role can use claude, codex, cursor, pi or a custom CLI. cursor and pi write without a sandbox, so they need an explicit `allow_unsandboxed` opt-in for writing roles. The implementer is not trusted to grade or merge its own work: the factory accepts only verdicts its own review sessions wrote, for the real branch tip, and checks every reported merge against the target branch (and `gh`, bound to the task's branch and approved head). Usage limits are waits, never crashes. `factory metrics` reports throughput, defects caught, rounds and cost. The module count is now 69 and the slash-command count 29.
-
-### Fixed
-
-- **`pr-manual` dependents wait for the human merge.** An `approved` task used to unblock its dependents, which then branched from a target that lacked its code. The scheduler now waits, prints which PRs to merge, and starts dependents once it sees the merge.
-- **The `terminal` launcher opens iTerm2 when it is installed,** and falls back to Terminal. `terminal_app` pins the choice.
-- **`factory metrics` counts each owner reply once.** Replies were counted both in `meta.json` and by their archived file, so the autonomy rate understated how often tasks ran without help.
+- **`/factory` integration.** Launch multi-PR epics with the optional [100xPrism Factory](https://github.com/rajitsaha/100xprism-factory) CLI and live console. The module count is 69 and the slash-command count is 29.
 
 ## [3.5.3] - 2026-10-27
 

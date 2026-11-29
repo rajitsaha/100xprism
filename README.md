@@ -134,7 +134,7 @@ others as `/100x <slug>` (slug in brackets where it differs), or switch to
 | ★ `/push` | Gate → push → watch CI → check production health |
 | ★ `/release patch\|minor\|major` | Bump version, tag, publish to PyPI/npm/Docker Hub, verify |
 | ★ `/pair-loop` | Coder ↔ reviewer loop across Claude/Codex/Cursor/Pi, with per-round cost |
-| `/factory` | Run an epic as a software factory: task DAG → independent plan review → parallel headless sessions (any vendor/model per role) → measured |
+| `/factory` | Plan and track multi-PR epics with the optional [100xPrism Factory](https://github.com/rajitsaha/100xprism-factory) runtime |
 | `/grill` [`grill-me`] | Adversarial review before a PR |
 | `/launch` | Full deploy pipeline |
 

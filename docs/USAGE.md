@@ -14,6 +14,10 @@ config, keeping current, CI templates, the token dashboard, and troubleshooting.
 
 ## How it works
 
+For multi-PR epics, install [100xPrism Factory](https://github.com/rajitsaha/100xprism-factory)
+separately and invoke `/100x factory` in the default catalog mode. The factory CLI
+and live console also run independently of 100xPrism.
+
 100xPrism ships 69 modules — markdown files with YAML frontmatter in `modules/`. Your AI
 tool reads them and follows them: running commands, enforcing thresholds, looping until
 checks pass. Adapters render each module into each tool's native format:
