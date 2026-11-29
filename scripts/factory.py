@@ -16,7 +16,7 @@ State is plain files, so any step survives a crash, a usage limit or a reboot, a
     factory.py review-plan <dir>                     one independent plan-review round (writes plan-review-rN.json)
     factory.py run <dir>                             scheduler loop (exit 0 done, 10 attention, 11 stalled)
     factory.py status <dir>                          one line per task
-    factory.py retry <dir> <id> | hold <dir> <id> | unhold <dir> <id>
+    factory.py retry <dir> <id> | hold <dir> <id> | unhold <dir> <id> | accept <dir> <id>
     factory.py metrics <dir> [--json]                effectiveness report (works on any compatible state dir)
     factory.py lock <dir> -- <cmd...>                run a heavy command under the shared suite lock
     factory.py ask <dir> <role> <prompt-file>        one read-only question to the agent configured for a role
@@ -578,7 +578,8 @@ def promote_merged(f: Factory, states: dict, detail: dict) -> list[str]:
         except MergedUnreviewed as e:
             st = load(f.state / tid / "status.json", {}) or {}
             st.update(state="needs_owner", reason=str(e), updated=now(), owner_actions=[
-                "review the commits added after approval, then mark it done or revert them"])
+                f"review the commits added after approval, then `accept {tid}` to mark it done (or revert them "
+                "and plan the work again as a new task)"])
             save(f.state / tid / "status.json", st)
             states[tid], detail[tid] = "needs_owner", st
             continue
@@ -1253,7 +1254,8 @@ class Task:
                         sha = merged_into_target(self.f, self.id, {"pr": res.get("pr"), "head": head})
                     except MergedUnreviewed as e:
                         self.status("needs_owner", reason=str(e), owner_actions=[
-                            "review the commits added after approval, then mark it done or revert them"])
+                            f"review the commits added after approval, then `accept {self.id}` to mark it done "
+                            "(or revert them and plan the work again as a new task)"])
                         return 2
                     if not sha:
                         self.status("needs_owner", reason=f"the merge step reported merged, but approved head "
@@ -1619,7 +1621,7 @@ def main(argv=None) -> int:
     p = sub.add_parser("check")
     p.add_argument("dir")
     p.add_argument("--json", action="store_true")
-    for c in ("retry", "hold", "unhold", "task"):
+    for c in ("retry", "hold", "unhold", "task", "accept"):
         p = sub.add_parser(c)
         p.add_argument("dir")
         p.add_argument("id")
@@ -1713,6 +1715,22 @@ def main(argv=None) -> int:
         sd.mkdir(parents=True, exist_ok=True)
         save(sd / "status.json", st)
         print(f"{a.id} reset to pending (phase and session kept; it resumes)")
+        return 0
+    if a.cmd == "accept":
+        # The owner's explicit decision that the work as merged is acceptable (e.g. commits added after approval).
+        st = load(sd / "status.json", {}) or {}
+        if st.get("state") not in ("needs_owner", "approved"):
+            print(f"{a.id} is {st.get('state', 'pending')}; only a needs_owner or approved task can be accepted",
+                  file=sys.stderr)
+            return 1
+        meta = load(sd / "meta.json", {}) or {}
+        meta.update(phase="done", owner_replies=int(meta.get("owner_replies", 0)) + 1, owner_accepted=now())
+        save(sd / "meta.json", meta)
+        hist = st.get("history", [])
+        hist.append({"t": time.time(), "state": "done"})
+        st.update(state="done", pid=None, updated=now(), history=hist, summary="accepted by the owner")
+        save(sd / "status.json", st)
+        print(f"{a.id} accepted by the owner: done, dependents unblocked")
         return 0
     if a.cmd == "hold":
         sd.mkdir(parents=True, exist_ok=True)

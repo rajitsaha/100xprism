@@ -107,6 +107,7 @@ When the scheduler exits with 10, read `state/attention.json`:
 | transient crash | `retry <id>` (the phase and session are kept) |
 | defect with an unambiguous fix | write `state/<id>/owner_reply.txt`, then `retry <id>` |
 | `needs_owner` | `hold <id>`, tell the user exactly what is needed; never guess owner decisions |
+| merged at an unreviewed head | the owner reviews the added commits, then `accept <id>` (marks it done) |
 
 Then restart `run`. `status <dir>` prints one line per task.
 

@@ -552,6 +552,13 @@ class ReviewFindings(Harness):
         self.assertEqual(states["a"], "needs_owner")
         st = json.loads((self.fdir / "state" / "a" / "status.json").read_text())
         self.assertIn("commits landed after the review", st["reason"])
+        self.assertIn("`accept a`", st["owner_actions"][0])
+        r = self.cli("accept", str(self.fdir), "a")  # the owner's way out, no hand-edited state
+        self.assertEqual(r.returncode, 0, r.stderr)
+        st = json.loads((self.fdir / "state" / "a" / "status.json").read_text())
+        self.assertEqual((st["state"], st["summary"]), ("done", "accepted by the owner"))
+        self.assertTrue(fx.unblocks_dependents(fx.task_state(f, "a")[0]))
+        self.assertEqual(self.cli("accept", str(self.fdir), "a").returncode, 1)  # done is not acceptable twice
 
     def test_holdout_setup_installs_what_the_check_needs(self):
         self.factory([task("s", holdout="test -f built.txt", holdout_setup="touch built.txt")], {})
