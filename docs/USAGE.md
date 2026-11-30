@@ -14,7 +14,11 @@ config, keeping current, CI templates, the token dashboard, and troubleshooting.
 
 ## How it works
 
-100xPrism ships 68 modules — markdown files with YAML frontmatter in `modules/`. Your AI
+For multi-PR epics, install [100xPrism Factory](https://github.com/rajitsaha/100xprism-factory)
+separately and invoke `/100x factory` in the default catalog mode. The factory CLI
+and live console also run independently of 100xPrism.
+
+100xPrism ships 69 modules — markdown files with YAML frontmatter in `modules/`. Your AI
 tool reads them and follows them: running commands, enforcing thresholds, looping until
 checks pass. Adapters render each module into each tool's native format:
 
@@ -95,10 +99,10 @@ Restart Claude Code in the project and run `/gate`, `/test` or `/commit`.
 
 ### Claude Code
 
-There are 28 slash commands. In the default `must` mode, 12 of them are native: `/branch` `/commit` `/pr`
+There are 29 slash commands. In the default `must` mode, 12 of them are native: `/branch` `/commit` `/pr`
 `/push` `/release` `/pair-loop` `/gate` `/test` `/lint` `/security` `/eval` `/docs`.
 
-The other 16 command modules are in the catalog. Run them through the generic route,
+The other 17 command modules are in the catalog. Run them through the generic route,
 using the module **slug**:
 
 ```
@@ -108,7 +112,7 @@ using the module **slug**:
 /100x db
 ```
 
-Or switch to `profile` mode (`100xprism optimize --skills=profile`) to make all 28 native,
+Or switch to `profile` mode (`100xprism optimize --skills=profile`) to make all 29 native,
 including the short aliases `/fix`, `/grill`, `/query`, `/context` and `/update-claude`.
 
 Useful arguments:
@@ -161,7 +165,7 @@ use Codex `/plugins`.
 ### Pi
 
 Pi indexes every skill it finds, so 100xPrism installs the must-have set plus
-`100x-resolver` rather than all 68.
+`100x-resolver` rather than all 69.
 
 ```bash
 # As a Pi package (Pi runs npm prepare → emit-pi-package)

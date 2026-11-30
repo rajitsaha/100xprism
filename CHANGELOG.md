@@ -7,6 +7,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 
 ## [Unreleased]
 
+### Added
+
+- **`/factory` integration.** Launch multi-PR epics with the optional [100xPrism Factory](https://github.com/rajitsaha/100xprism-factory) CLI and live console. The module count is 69 and the slash-command count is 29.
+
 ## [3.5.3] - 2026-10-27
 
 ### Added
