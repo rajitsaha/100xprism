@@ -79,11 +79,11 @@ deterministic and checked in CI (`npm run context:check`, budgets in
 
 | Tool | `all` | `profile` | `must` | CI budget (`must`) |
 |:--|--:|--:|--:|--:|
-| Claude Code | ~4,910 | ~1,761 | **~592** | 800 |
-| Pi | ~4,910 | ~1,761 | **~592** | 800 |
-| Codex | ~4,910 | ~1,742 | **~573** | 800 |
-| Cursor | ~2,092 | ~856 | **~377** | 500 |
-| Indexed entries | 69 | 32 | 13 | |
+| Claude Code | ~4,834 | ~1,685 | **~592** | 800 |
+| Pi | ~4,834 | ~1,685 | **~592** | 800 |
+| Codex | ~4,834 | ~1,666 | **~573** | 800 |
+| Cursor | ~2,057 | ~821 | **~377** | 500 |
+| Indexed entries | 68 | 31 | 13 | |
 
 Cursor is lower because its rule index uses only the first sentence of each description.
 Cursor also loads the full **body** of any `alwaysApply: true` rule, so only `gate`

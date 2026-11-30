@@ -32,11 +32,11 @@
   <g font-family="-apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="18" font-weight="600">
     <g transform="translate(472,300)">
       <rect width="150" height="40" rx="20" fill="#14181d" stroke="#232a31"/>
-      <text x="75" y="26" text-anchor="middle" fill="#cfe8d8">69 modules</text>
+      <text x="75" y="26" text-anchor="middle" fill="#cfe8d8">68 modules</text>
     </g>
     <g transform="translate(636,300)">
       <rect width="180" height="40" rx="20" fill="#14181d" stroke="#232a31"/>
-      <text x="90" y="26" text-anchor="middle" fill="#cfe8d8">29 slash commands</text>
+      <text x="90" y="26" text-anchor="middle" fill="#cfe8d8">28 slash commands</text>
     </g>
     <g transform="translate(830,300)">
       <rect width="150" height="40" rx="20" fill="#14181d" stroke="#232a31"/>
