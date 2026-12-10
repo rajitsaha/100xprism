@@ -3,7 +3,9 @@
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
 
-const { parseVersion, atLeast, inspect, checkPrerequisites, MIN_PYTHON } = require('../lib/prerequisites')
+const { PassThrough } = require('node:stream')
+
+const { parseVersion, atLeast, inspect, ask, checkPrerequisites, MIN_PYTHON } = require('../lib/prerequisites')
 
 function fakeRun(table) {
   return (command, args) => {
@@ -62,4 +64,31 @@ test('checkPrerequisites never prompts when non-interactive and does not throw',
   assert.equal(asked, false)
   assert.ok(result.missing.length > 0)
   assert.ok(logs.some((line) => line.includes('Install')))
+})
+
+test('ask resolves to an empty answer when input closes without a line (Ctrl-D)', async () => {
+  const input = new PassThrough()
+  setImmediate(() => input.end())
+  const answer = await ask('Install now? [y/N]: ', { input, output: new PassThrough() })
+  assert.equal(answer, '')
+})
+
+test('ask returns the typed answer when a line arrives', async () => {
+  const input = new PassThrough()
+  setImmediate(() => input.write('y\n'))
+  const answer = await ask('Install now? [y/N]: ', { input, output: new PassThrough() })
+  assert.equal(answer, 'y')
+})
+
+test('npm is probed through a shell on Windows, where it is npm.cmd', () => {
+  const seen = {}
+  const run = (command, args, options) => {
+    if (command === 'npm') seen[options && options.shell] = true
+    return fakeRun(ALL_PRESENT)(command, args)
+  }
+  inspect({ run, platform: 'win32' })
+  assert.deepEqual(Object.keys(seen), ['true'])
+  const posix = {}
+  inspect({ run: (command, args, options) => { if (command === 'npm') posix[options.shell] = true; return fakeRun(ALL_PRESENT)(command, args) }, platform: 'darwin' })
+  assert.deepEqual(Object.keys(posix), ['false'])
 })
