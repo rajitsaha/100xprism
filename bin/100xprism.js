@@ -48,7 +48,7 @@ process.on('uncaughtException', error => {
 })
 
 switch (cmd) {
-  case 'install': require('../lib/install').run(args); break
+  case 'install': require('../lib/install').run(args).catch((error) => { console.error(error); process.exit(1) }); break
   case 'init':    require('../lib/init').run(args);    break
   case 'update':  require('../lib/update').run(args);  break
   case 'check':   require('../lib/update').run(['--check-only']); break
