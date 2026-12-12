@@ -7,6 +7,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 
 ## [Unreleased]
 
+## [3.5.4] - 2026-12-11
+
+### Added
+
+- **Installer checks prerequisites first (#122).** `100xprism install` now checks for Node >= 18, npm, git, Bun and Python >= 3.10. On macOS with Homebrew it offers to install anything missing; non-interactive runs print the commands instead. A missing prerequisite never aborts the install.
+
 ## [3.5.3] - 2026-10-27
 
 ### Added
