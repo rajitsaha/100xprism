@@ -292,7 +292,11 @@ you connect an outcome source. It never invents a value score.
   transcripts. The dashboard needs a per-launch token (the command opens it for you)
   and stops after 10 idle minutes. **Linux/Windows:** reports are computed on demand.
 - Nothing starts from your shell. Nothing leaves your machine unless you opt in to
-  GitHub PR insights.
+  GitHub PR insights or to prism-ledger.
+- **Long-term history (opt-in).** The local store lives on one machine. To keep it across
+  reinstalls and laptops, [prism-ledger](https://github.com/rajitsaha/100xprism-factory/tree/main/prism-ledger)
+  copies it, together with 100xprism-factory's usage, into a Postgres database you own
+  (Supabase or Neon) every hour, with an audit trail and a combined dashboard.
 
 Budgets, GitHub insights, content search and every flag:
 [docs/USAGE.md › Monitoring token usage](docs/USAGE.md#monitoring-token-usage).
