@@ -484,6 +484,10 @@ Node 18+ (installs via `curl` without Node skip it until you install Node and re
 - Data lives in a private SQLite store under `~/.100xprism/token-economics/current/`.
   The first run scans all transcripts; later runs parse only newly appended records.
   Totals survive deleted transcripts.
+- The store is local to this machine. To keep it beyond a reinstall, or to combine it with
+  100xprism-factory spend, use [prism-ledger](https://github.com/rajitsaha/100xprism-factory/tree/main/prism-ledger).
+  It reads `token-economics.sqlite3` read-only and copies session tokens by day and model
+  into your own Postgres database. Nothing is sent unless you configure it.
 - The page shows the latest snapshot immediately and polls every 30 seconds.
 - The dashboard opens on **All time** unless you saved another window. Diagnostics
   lists every active day in that window, and **Available history by tool** shows each
