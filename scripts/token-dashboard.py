@@ -1275,7 +1275,8 @@ function dayInWindow(day,current,allDays){
  const isDay=v=>/^\\d{4}-\\d{2}-\\d{2}$/.test(v); if(!isDay(day))return false;
  const dated=(allDays||[]).filter(isDay);
  const end=(dated.length?dated[dated.length-1]:new Date().toISOString().slice(0,10));
- const cutoff=new Date(end+'T00:00:00'); cutoff.setDate(cutoff.getDate()-def[2]+1);
+ // UTC throughout: a local-midnight cutoff turns into the previous UTC day east of UTC.
+ const cutoff=new Date(end+'T00:00:00Z'); cutoff.setUTCDate(cutoff.getUTCDate()-def[2]+1);
  return day>=cutoff.toISOString().slice(0,10)&&day<=end;
 }
 function diagnosticDays(d,current){

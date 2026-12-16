@@ -130,8 +130,12 @@ echo "Checking for updates..."
 cd "$REPO_DIR"
 
 if [ "$CHECK_ONLY" = false ] && [ -n "$(git status --porcelain --untracked-files=all)" ]; then
-  echo "Refusing update: stable clone has tracked or untracked changes. Commit or move them, then retry." >&2
-  exit 1
+  # Local edits would make the pull refuse; set them aside in a named stash (nothing is lost).
+  git stash push --include-untracked -m "100xprism auto-stash before update $(date -u +%Y-%m-%dT%H:%M:%SZ)" --quiet || {
+    echo "Refusing update: stable clone has local changes that could not be stashed. Move them, then retry." >&2
+    exit 1
+  }
+  echo "Local changes in $REPO_DIR were saved to a git stash. Restore them with: git -C \"$REPO_DIR\" stash pop"
 fi
 
 git fetch origin main --quiet 2>/dev/null
