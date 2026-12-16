@@ -1202,7 +1202,11 @@ input,select{font:inherit;border:1px solid var(--line);border-radius:8px;backgro
 <header><a class=brand href=/ aria-label="100xPrism dashboard"><span class=brand-dot aria-hidden=true></span>100xPrism</a>
 <span class=sub id=meta></span>
 <span class=header-actions><button id=themeToggle data-action=theme>☀ Light</button><button data-action=refresh>Refresh data</button></span></header>
-<div class=wrap id=app><p class=muted>Loading…</p></div>
+<main class=wrap>
+<p class=muted>Usage comes from collected local logs. Cost estimates use model list prices.
+This dashboard does not include totals from the separate Factory ledger.</p>
+<div id=app><p class=muted>Loading…</p></div>
+</main>
 <script>
 const PRISM_SECURE = false;
 let PRISM_CSRF='';

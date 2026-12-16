@@ -180,6 +180,21 @@ class TokenHTTPTests(unittest.TestCase):
         self.assertEqual(self.request("POST", "/api/refresh", "{}", {"Cookie": cookie, "Origin": self.origin, "X-Prism-CSRF": csrf})[0], 200)
         self.assertEqual(len(self.collects), 1)
 
+    def test_dashboard_states_the_scope_of_its_spend(self):
+        spec = importlib.util.spec_from_file_location(
+            "economics_dashboard", os.path.join(os.path.dirname(__file__), "token-dashboard.py")
+        )
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        self.server.page = module.PAGE
+
+        status, _, data = self.request("GET", "/")
+        self.assertEqual(status, 200)
+        markup = data.decode().split("<script", 1)[0]
+        self.assertIn("collected local logs", markup)
+        self.assertIn("Cost estimates use model list prices", markup)
+        self.assertIn("does not include totals from the separate Factory ledger", markup)
+
     def test_csp_nonce_and_runtime_permissions(self):
         status, headers, data = self.request("GET", "/")
         self.assertEqual(status, 200)
