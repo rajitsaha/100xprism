@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 520" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" role="img" aria-labelledby="t d">
+  <title id="t">How 100xPrism, Factory and prism-ledger fit together</title>
+  <desc id="d">100xPrism and 100xprism-factory each write a local SQLite file. prism-ledger reads both read-only, copies them into Postgres such as Supabase or Neon, and serves one integrated dashboard.</desc>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#5b6475"/></marker>
+    <linearGradient id="gp" x1="0" x2="1"><stop offset="0" stop-color="#eef3ff"/><stop offset="1" stop-color="#f6f0ff"/></linearGradient>
+    <filter id="s" x="-5%" y="-5%" width="110%" height="120%"><feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#1d2330" flood-opacity=".08"/></filter>
+  </defs>
+  <rect width="1100" height="520" rx="18" fill="#fbfcfe"/>
+  <text x="40" y="48" font-size="22" font-weight="700" fill="#1d2330">How the three tools fit together</text>
+  <text x="40" y="74" font-size="14" fill="#5b6475">Install once with 100xprism-factory install. Each tool keeps its own local data; prism-ledger joins them.</text>
+
+  <!-- producers -->
+  <g filter="url(#s)">
+    <rect x="40" y="110" width="290" height="150" rx="14" fill="#fff" stroke="#1f5fbf" stroke-width="2"/>
+    <rect x="40" y="290" width="290" height="160" rx="14" fill="#fff" stroke="#7a3fc4" stroke-width="2"/>
+  </g>
+  <text x="62" y="142" font-size="17" font-weight="700" fill="#1f5fbf">100xPrism</text>
+  <text x="62" y="166" font-size="13" fill="#5b6475">Workflows for Claude Code, Cursor,</text>
+  <text x="62" y="184" font-size="13" fill="#5b6475">Codex, Hermes/OpenClaw and Pi</text>
+  <text x="62" y="214" font-size="13" fill="#1d2330">Collects token usage every minute</text>
+  <text x="62" y="240" font-size="12" fill="#5b6475" font-family="ui-monospace, Menlo, monospace">100xprism tokens</text>
+
+  <text x="62" y="322" font-size="17" font-weight="700" fill="#7a3fc4">100xprism-factory</text>
+  <text x="62" y="346" font-size="13" fill="#5b6475">Plans epics, runs Claude workers and</text>
+  <text x="62" y="364" font-size="13" fill="#5b6475">reviewers, gates CI, merge and release</text>
+  <text x="62" y="394" font-size="13" fill="#1d2330">Records tasks, sessions, cost per PR</text>
+  <text x="62" y="420" font-size="12" fill="#5b6475" font-family="ui-monospace, Menlo, monospace">/factory · run · release stage</text>
+
+  <!-- sqlite -->
+  <g font-size="12" fill="#1d2330">
+    <rect x="380" y="150" width="220" height="70" rx="10" fill="#f3f5f9" stroke="#d8dde6"/>
+    <text x="396" y="178" font-weight="700">token-economics.sqlite3</text>
+    <text x="396" y="200" fill="#5b6475">~/.100xprism/token-economics/</text>
+    <rect x="380" y="335" width="220" height="70" rx="10" fill="#f3f5f9" stroke="#d8dde6"/>
+    <text x="396" y="363" font-weight="700">factory.sqlite3</text>
+    <text x="396" y="385" fill="#5b6475">~/.local/state/100xprism-factory/</text>
+  </g>
+  <path d="M330 185H372" stroke="#5b6475" stroke-width="2" marker-end="url(#a)"/>
+  <path d="M330 370H372" stroke="#5b6475" stroke-width="2" marker-end="url(#a)"/>
+
+  <!-- ledger -->
+  <g filter="url(#s)"><rect x="650" y="200" width="200" height="155" rx="14" fill="url(#gp)" stroke="#1d2330" stroke-width="2"/></g>
+  <text x="670" y="232" font-size="17" font-weight="700" fill="#1d2330">prism-ledger</text>
+  <text x="670" y="256" font-size="13" fill="#5b6475">Reads both files read-only</text>
+  <text x="670" y="276" font-size="13" fill="#5b6475">Append-only audit trail</text>
+  <text x="670" y="296" font-size="13" fill="#5b6475">Daily local snapshots</text>
+  <text x="670" y="330" font-size="12" fill="#1d2330" font-family="ui-monospace, Menlo, monospace">prism-ledger collect</text>
+  <path d="M600 185C630 185 625 245 642 250" fill="none" stroke="#5b6475" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#a)"/>
+  <path d="M600 370C630 370 625 310 642 305" fill="none" stroke="#5b6475" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#a)"/>
+
+  <!-- outputs -->
+  <g filter="url(#s)">
+    <rect x="900" y="130" width="170" height="110" rx="14" fill="#fff" stroke="#2e8b57" stroke-width="2"/>
+    <rect x="900" y="300" width="170" height="120" rx="14" fill="#fff" stroke="#c46a00" stroke-width="2"/>
+  </g>
+  <text x="918" y="162" font-size="16" font-weight="700" fill="#2e8b57">Postgres</text>
+  <text x="918" y="186" font-size="13" fill="#5b6475">Supabase or Neon</text>
+  <text x="918" y="206" font-size="13" fill="#5b6475">schema ledger</text>
+  <text x="918" y="226" font-size="12" fill="#5b6475">optional, hourly</text>
+  <text x="918" y="332" font-size="16" font-weight="700" fill="#c46a00">Dashboard</text>
+  <text x="918" y="356" font-size="13" fill="#5b6475">Spend by day, model,</text>
+  <text x="918" y="374" font-size="13" fill="#5b6475">task, issue and PR</text>
+  <text x="918" y="400" font-size="12" fill="#1d2330" font-family="ui-monospace, Menlo, monospace">127.0.0.1:8766</text>
+  <path d="M850 250C880 250 875 190 892 188" fill="none" stroke="#5b6475" stroke-width="2" marker-end="url(#a)"/>
+  <path d="M850 305C880 305 875 355 892 358" fill="none" stroke="#5b6475" stroke-width="2" marker-end="url(#a)"/>
+
+  <text x="40" y="492" font-size="12" fill="#5b6475">Unknown costs stay unknown, never $0. Nothing leaves the machine unless a Postgres URL is configured.</text>
+</svg>

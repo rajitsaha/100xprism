@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 300" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" role="img" aria-labelledby="t d">
+  <title id="t">One-time setup</title>
+  <desc id="d">Five steps run once from the home folder: install the npm package, run install with SQLite which also installs 100xprism and prism-ledger, add ~/.local/bin to PATH, run prism-ledger collect, and open the dashboard.</desc>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#5b6475"/></marker>
+    <filter id="s" x="-5%" y="-5%" width="110%" height="125%"><feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#1d2330" flood-opacity=".08"/></filter>
+  </defs>
+  <rect width="1100" height="300" rx="18" fill="#fbfcfe"/>
+  <text x="40" y="46" font-size="22" font-weight="700" fill="#1d2330">One-time setup, from your home folder</text>
+  <text x="40" y="72" font-size="14" fill="#5b6475">No project or Git repository needed. Rerun steps 1–2 to update everything.</text>
+  <g filter="url(#s)" fill="#fff" stroke-width="2">
+    <rect x="40"  y="100" width="186" height="150" rx="14" stroke="#1f5fbf"/>
+    <rect x="252" y="100" width="186" height="150" rx="14" stroke="#7a3fc4"/>
+    <rect x="464" y="100" width="186" height="150" rx="14" stroke="#5b6475"/>
+    <rect x="676" y="100" width="186" height="150" rx="14" stroke="#2e8b57"/>
+    <rect x="888" y="100" width="172" height="150" rx="14" stroke="#c46a00"/>
+  </g>
+  <g font-size="13" fill="#5b6475">
+    <circle cx="66" cy="128" r="14" fill="#1f5fbf"/><text x="61" y="133" fill="#fff" font-weight="700">1</text>
+    <text x="90" y="133" fill="#1d2330" font-weight="700" font-size="15">Install CLI</text>
+    <text x="56" y="168" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#1d2330">npm install -g</text>
+    <text x="56" y="186" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#1d2330">100xprism-factory</text>
+    <text x="56" y="222">or uv tool install</text>
+
+    <circle cx="278" cy="128" r="14" fill="#7a3fc4"/><text x="273" y="133" fill="#fff" font-weight="700">2</text>
+    <text x="302" y="133" fill="#1d2330" font-weight="700" font-size="15">Install all</text>
+    <text x="268" y="168" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#1d2330">100xprism-factory</text>
+    <text x="268" y="186" font-family="ui-monospace, Menlo, monospace" font-size="10.5" fill="#1d2330">install --database sqlite</text>
+    <text x="268" y="214">+ latest 100xprism</text>
+    <text x="268" y="232">+ latest prism-ledger</text>
+
+    <circle cx="490" cy="128" r="14" fill="#5b6475"/><text x="485" y="133" fill="#fff" font-weight="700">3</text>
+    <text x="514" y="133" fill="#1d2330" font-weight="700" font-size="15">PATH</text>
+    <text x="480" y="168" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#1d2330">export PATH=</text>
+    <text x="480" y="186" font-family="ui-monospace, Menlo, monospace" font-size="10.5" fill="#1d2330">"$HOME/.local/bin:$PATH"</text>
+    <text x="480" y="222">add to ~/.zshrc</text>
+
+    <circle cx="702" cy="128" r="14" fill="#2e8b57"/><text x="697" y="133" fill="#fff" font-weight="700">4</text>
+    <text x="726" y="133" fill="#1d2330" font-weight="700" font-size="15">Database</text>
+    <text x="692" y="168" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#1d2330">prism-ledger collect</text>
+    <text x="692" y="204">creates schema ledger</text>
+    <text x="692" y="222">safe to repeat</text>
+
+    <circle cx="914" cy="128" r="14" fill="#c46a00"/><text x="909" y="133" fill="#fff" font-weight="700">5</text>
+    <text x="938" y="133" fill="#1d2330" font-weight="700" font-size="15">Dashboard</text>
+    <text x="904" y="168" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#1d2330">100xprism-factory</text>
+    <text x="904" y="186" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#1d2330">dashboard --open</text>
+    <text x="904" y="222">127.0.0.1:8766</text>
+  </g>
+  <g stroke="#5b6475" stroke-width="2" marker-end="url(#a)">
+    <path d="M228 175H248"/><path d="M440 175H460"/><path d="M652 175H672"/><path d="M864 175H884"/>
+  </g>
+  <text x="40" y="282" font-size="12" fill="#5b6475">Supabase instead of local data: set PRISM_LEDGER_DATABASE_URL in ~/.config/prism-ledger/.env before step 4.</text>
+</svg>
