@@ -74,6 +74,13 @@ class TestCodexAdapter(unittest.TestCase):
         self.assertEqual(s["totals"]["output"], 100 + 150)
         self.assertEqual(s["totals"]["cache_write"], 0)
 
+    def test_rollout_splits_cache_writes_in_cumulative_deltas(self):
+        lines = [json.loads(line) for line in _rollout_lines()]
+        lines[-2]["payload"]["info"]["total_token_usage"]["cache_write_input_tokens"] = 50
+        lines[-1]["payload"]["info"]["total_token_usage"]["cache_write_input_tokens"] = 100
+        summary = codex.parse_file(self._write([json.dumps(line) + "\n" for line in lines]))
+        self.assertEqual(summary["totals"], {"input": 1700, "cache_read": 1200, "cache_write": 100, "output": 250})
+
     def test_cumulative_counter_reset_treated_as_new_baseline(self):
         s = codex.parse_file(self._write(_reset_rollout_lines()))
         totals = s["totals"]
