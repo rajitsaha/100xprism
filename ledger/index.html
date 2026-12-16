@@ -422,6 +422,8 @@ timeout, and prints the pooler hint when the host is unreachable. Each run is on
 idempotent upserts, so nothing is lost: the next hourly run re-sends whatever a failed run did not
 commit. Failed runs are recorded in <code>ledger.runs</code> with <code>status = 'failed'</code>, and the job logs to
 <code>~/.local/share/prism-ledger/collect.log</code>.</p>
+<figure class="viz"><img src="../img/ledger-dashboard.jpg" alt="prism-ledger dashboard showing known spend, sessions, tokens, Factory epics, spend per day and by model, and spend by task" loading="lazy"><figcaption>The integrated dashboard on real data (repository name greyed out): spend, sessions and tokens, Factory epics, spend per day and by model, and spend per task with its issue and PR.</figcaption></figure>
+
 <h2 id="dashboard">Dashboard</h2>
 <p><code>prism-ledger dashboard [--port 8766] [--open] [--source auto|postgres|local]</code> serves one read-only page on <code>127.0.0.1</code> for Factory work, spend and Claude session tokens. <code>100xprism-factory dashboard</code> with no epic opens the same page. It refreshes every minute.</p>
 <ul>

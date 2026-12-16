@@ -67,6 +67,7 @@ INSERTS = {
         ("### From plan to release", fig("factory-dashboard.jpg", "Factory dashboard showing an epic task graph with passed, failed, running and waiting tasks", "The live epic dashboard (<code>100xprism-factory dashboard --fixture</code> demo data): task graph, per-task gates and evidence.")),
     ],
     "ledger": [
+        ("## Dashboard", fig("ledger-dashboard.jpg", "prism-ledger dashboard showing known spend, sessions, tokens, Factory epics, spend per day and by model, and spend by task", "The integrated dashboard on real data (repository name greyed out): spend, sessions and tokens, Factory epics, spend per day and by model, and spend per task with its issue and PR.")),
         ("## Install", fig("how-it-fits.svg", "How 100xPrism, Factory and prism-ledger fit together", "prism-ledger reads both local SQLite files and copies them to Postgres.") + fig("one-time-setup.svg", "One-time setup in five steps", "One-time setup, run once from your home folder.")),
     ],
 }
