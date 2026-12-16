@@ -1237,6 +1237,11 @@ npm install -g 100xprism-factory@latest        <span class="c-cmt"># once per ma
 export PATH="$HOME/.local/bin:$PATH"           <span class="c-cmt"># add to ~/.zshrc so prism-ledger is found</span>
 prism-ledger collect                           <span class="c-cmt"># sets up the ledger database; safe to repeat</span>
 100xprism-factory dashboard --open             <span class="c-cmt"># spend by day, model and task</span></code></pre>
+  <p style="font-size:.9rem;color:var(--muted)"><strong>Keep history on Supabase.</strong> Save your Supabase <em>Session pooler</em> URL (Supabase › Connect › Session pooler) for prism-ledger, then collect. URL-encode <code>@</code>, <code>:</code> or <code>/</code> in the password. To run Factory itself on Supabase, see the <a href="https://github.com/rajitsaha/100xprism-factory#remote-data-on-supabase-optional">Factory README</a>.</p>
+  <pre><code>mkdir -p ~/.config/prism-ledger
+echo 'PRISM_LEDGER_DATABASE_URL=postgresql://…' &gt; ~/.config/prism-ledger/.env
+chmod 600 ~/.config/prism-ledger/.env
+prism-ledger collect                           <span class="c-cmt"># creates schema ledger on first run</span></code></pre>
   <div class="note good">
     <p><strong>Model-rate catalog refresh.</strong> The v3.5 catalog is dated Oct 11, 2026 and updates model-price mappings, including rates previously assigned to an older Opus tier. Cost figures remain list-price estimates; the impact of the update depends on each installation’s model mix.</p>
   </div>
