@@ -461,6 +461,10 @@ The dashboard serves at `http://127.0.0.1:8787`. On macOS, an interactive
 `100xprism install` opens it once the first token scan finishes (`--no-open` skips that).
 Nothing else starts it automatically — not your shell, not `init`, not `update`.
 
+The dashboard reports usage from the local sources it collects, not a machine-wide
+total. It estimates costs using model list prices and does not import totals from the
+separate Factory ledger. The two totals are not expected to match.
+
 ### Sources
 
 | Source | Measured | Cost |
