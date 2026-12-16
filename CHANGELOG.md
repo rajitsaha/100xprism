@@ -7,6 +7,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 
 ## [Unreleased]
 
+## [3.6.0] - 2026-12-16
+
+### Added
+
+- `100xprism usage-economics` shares Codex turn accounting and model price estimates with Factory and prism-ledger. The catalog now includes GPT-6.2 Sol.
+
+### Changed
+
+- The Codex token dashboard uses the same accounting for uncached input, output, cache reads, and cache writes as Factory.
+
 ## [3.5.5] - 2026-12-16
 
 ### Fixed
