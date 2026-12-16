@@ -22,6 +22,15 @@ class TestPricing(unittest.TestCase):
         rates, is_fallback = pricing.rates_for_model(None)
         self.assertTrue(is_fallback)
 
+    def test_codex_turn_economics_prices_disjoint_token_buckets(self):
+        raw = {"input_tokens": 200, "cached_input_tokens": 75, "cache_write_input_tokens": 25,
+               "output_tokens": 20, "reasoning_output_tokens": 7}
+        result = pricing.codex_turn_economics(raw, "gpt-6.2-sol")
+        self.assertEqual(result["tokens"], {"input": 100, "cache_read": 75, "cache_write": 25, "output": 20})
+        self.assertEqual(float(result["estimated_usd"]), pricing.cost_of(result["tokens"], "gpt-6.2-sol"))
+        self.assertEqual(float(result["estimated_usd"]), 0.00047)
+        self.assertIsNone(pricing.codex_turn_economics(raw, None)["estimated_usd"])
+
     def test_cost_of_uses_matched_model_rate(self):
         tokens = {"input": 1_000_000, "output": 0, "cache_read": 0, "cache_write": 0}
         haiku_cost = pricing.cost_of(tokens, "claude-haiku-4-5-20251001")

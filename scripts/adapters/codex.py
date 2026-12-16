@@ -15,11 +15,9 @@ cumulative values are credited directly, rather than computing a negative
 delta against the stale pre-reset baseline (which would silently discard real
 usage via clamping).
 
-Codex/OpenAI's cache accounting folds cached tokens INTO `input_tokens` (unlike
-Claude Code's separate cache_read, which is additional to input) — so `input`
-here is computed as `input_tokens - cached_input_tokens` to line up with our
-(input, cache_read) split. Codex exposes no cache-write count; cache_write is
-always 0 for this adapter — a documented limitation, not a bug.
+Codex's input total includes cache reads and, when reported, cache writes.
+The shared pricing module splits that total into the same token buckets used
+for Factory turns.
 """
 import glob
 import json
@@ -29,6 +27,7 @@ from collections import defaultdict
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import _value  # noqa: E402
+import pricing  # noqa: E402
 
 from . import Usage, _incremental  # noqa: E402
 
@@ -36,8 +35,8 @@ TOOL = "codex"
 HOME = os.path.expanduser("~")
 SOURCE_DIR = os.path.join(HOME, ".codex", "sessions")
 CACHE_FILE = os.path.join(HOME, ".claude", ".token-dashboard-codex-cache.json")
-PARSER_VERSION = 1
-CACHE_VERSION = 1
+PARSER_VERSION = 2
+CACHE_VERSION = 2
 
 
 def _empty():
@@ -106,41 +105,27 @@ def _parse_records(records, state=None, summary=None):
         last = (payload.get("info") or {}).get("last_token_usage")
         if isinstance(last, dict):
             _incremental.observe_context(observed, last.get("input_tokens"))
-        cum = (payload.get("info") or {}).get("total_token_usage")
-        if not isinstance(cum, dict):
+        cum = pricing.codex_counters((payload.get("info") or {}).get("total_token_usage"))
+        if cum is None:
             continue
-        is_reset = prev_cum is not None and (
-            cum.get("input_tokens", 0) < prev_cum.get("input_tokens", 0)
-            or cum.get("cached_input_tokens", 0) < prev_cum.get("cached_input_tokens", 0)
-            or cum.get("output_tokens", 0) < prev_cum.get("output_tokens", 0)
-        )
-        if prev_cum is None or is_reset:
-            # No prior baseline, or the cumulative counter went DOWN (e.g. a
-            # context-compaction event reset total_token_usage mid-session).
-            # A negative delta against a stale pre-reset baseline is
-            # nonsensical and would be silently clamped to 0, discarding real
-            # usage — so treat this reading as a fresh baseline instead and
-            # credit its own cumulative values directly.
-            d_in_total = cum.get("input_tokens", 0)
-            d_cr = cum.get("cached_input_tokens", 0)
-            d_out = cum.get("output_tokens", 0)
+        if prev_cum is None or any(cum[key] < prev_cum.get(key, 0) for key in cum):
+            delta = cum  # first event or a cumulative counter reset
         else:
-            d_in_total = cum.get("input_tokens", 0) - prev_cum.get("input_tokens", 0)
-            d_cr = cum.get("cached_input_tokens", 0) - prev_cum.get("cached_input_tokens", 0)
-            d_out = cum.get("output_tokens", 0) - prev_cum.get("output_tokens", 0)
+            delta = {key: value - prev_cum.get(key, 0) for key, value in cum.items()}
         prev_cum = cum
-        if not is_reset and d_in_total <= 0 and d_out <= 0 and d_cr <= 0:
-            continue  # duplicate/unchanged event (e.g. an end-of-session repeat)
-        d_cr = max(d_cr, 0)
-        d_in = max(d_in_total - d_cr, 0)
-        d_out = max(d_out, 0)
+        if not any(delta.values()):
+            continue
+        tokens = pricing.normalize_codex_tokens(delta)
+        if tokens is None:
+            continue
         msgs += 1
-        _add(totals, d_in, d_out, d_cr, 0)
-        _add(by_model[current_model], d_in, d_out, d_cr, 0)
         day = (o.get("timestamp") or "")[:10] or "unknown"
-        _add(by_day[day], d_in, d_out, d_cr, 0)
-        _add(by_day_model[day][current_model], d_in, d_out, d_cr, 0)
-        _add(main_subagent_by_day[day]["main"], d_in, d_out, d_cr, 0)
+        counts = tuple(tokens[key] for key in pricing.TOKEN_KEYS)
+        _add(totals, *counts)
+        _add(by_model[current_model], *counts)
+        _add(by_day[day], *counts)
+        _add(by_day_model[day][current_model], *counts)
+        _add(main_subagent_by_day[day]["main"], *counts)
 
     aggregate = {
         "totals": totals,

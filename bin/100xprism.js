@@ -56,6 +56,18 @@ switch (cmd) {
   case 'optimize': require('../lib/slim').run(args);    break
   case 'audit': require('../lib/audit').run(args); break
   case 'hermes':  require('../lib/hermes').run();      break
+  case 'usage-economics': {
+    const { spawnSync } = require('node:child_process')
+    const { resolve } = require('node:path')
+    const result = spawnSync('python3', [resolve(__dirname, '../scripts/pricing.py')], { stdio: 'inherit' })
+    if (result.error) {
+      console.error(result.error.message)
+      process.exitCode = 1
+    } else {
+      process.exitCode = result.status ?? 1
+    }
+    break
+  }
   case 'tokens':
   case 'dashboard': require('../lib/tokens').runDashboard(args); break
   case 'value': require('../lib/tokens').runValue(args); break

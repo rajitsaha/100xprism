@@ -14,7 +14,9 @@ Values below are standard API LIST PRICES in USD per 1M tokens. They are estimat
 for local usage economics, not a reconstruction of subscription-plan billing.
 """
 
-PRICING_AS_OF = "2026-10-11"
+from decimal import Decimal
+
+PRICING_AS_OF = "2026-12-16"
 PRICING_SOURCES = {
     "anthropic": "https://www.anthropic.com/pricing",
     "openai": "https://developers.openai.com/api/docs/pricing",
@@ -42,6 +44,7 @@ RATES = [
     ("haiku-3", {"input": 0.25, "output": 1.25, "cache_read": 0.03, "cache_write": 0.3}),
     ("haiku", {"input": 1.0, "output": 5.0, "cache_read": 0.1, "cache_write": 1.25}),
     ("gpt-6-astra", {"input": 10.0, "output": 50.0, "cache_read": 1.0, "cache_write": 12.5}),
+    ("gpt-6.2-sol", {"input": 2.0, "output": 10.0, "cache_read": 0.1, "cache_write": 2.5}),
     ("gpt-6.1-sol", {"input": 2.0, "output": 10.0, "cache_read": 0.1, "cache_write": 2.5}),
     ("gpt-6-sol", {"input": 2.0, "output": 10.0, "cache_read": 0.2, "cache_write": 2.5}),
     ("gpt-6-luna", {"input": 0.1, "output": 0.5, "cache_read": 0.01, "cache_write": 0.125}),
@@ -76,31 +79,90 @@ def rates_for_model(model_id):
     return _FALLBACK_RATES, True
 
 
+def _priced_tokens(tokens, rates):
+    return {key: Decimal(str(tokens.get(key, 0))) * Decimal(str(rates[key])) / 1_000_000
+            for key in TOKEN_KEYS}
+
+
+def cost_of_decimal(tokens, model_id=None, *, allow_fallback=True):
+    """Price normalized token buckets at Standard API rates with exact decimals."""
+    rates, is_fallback = rates_for_model(model_id)
+    if is_fallback and not allow_fallback:
+        return None
+    return sum(_priced_tokens(tokens, rates).values(), Decimal(0))
+
+
 def cost_of(tokens, model_id=None):
     """tokens: {input,output,cache_read,cache_write} -> dollars for one model."""
-    rates, _ = rates_for_model(model_id)
-    return sum(tokens.get(k, 0) / 1_000_000 * rates[k] for k in TOKEN_KEYS)
+    return float(cost_of_decimal(tokens, model_id))
 
 
 def cost_by_model(by_model):
-    """by_model: {model_id: {input,output,cache_read,cache_write}}.
-    Returns (total_cost, fallback_priced_tokens) — the latter is the token count
-    priced at fallback rates because the model id matched no known pattern."""
-    total = 0.0
+    """Return list-price dollars and the count of tokens priced with fallback rates."""
+    total = Decimal(0)
     fallback_tokens = 0
-    for model_id, tok in by_model.items():
+    for model_id, tokens in by_model.items():
         rates, is_fallback = rates_for_model(model_id)
-        total += sum(tok.get(k, 0) / 1_000_000 * rates[k] for k in TOKEN_KEYS)
+        total += sum(_priced_tokens(tokens, rates).values())
         if is_fallback:
-            fallback_tokens += sum(tok.get(k, 0) for k in TOKEN_KEYS)
-    return total, fallback_tokens
+            fallback_tokens += sum(tokens.get(key, 0) for key in TOKEN_KEYS)
+    return float(total), fallback_tokens
 
 
 def cost_breakdown(by_model):
-    """Return exact list-price dollars by token purpose for model-keyed usage."""
-    out = {k: 0.0 for k in TOKEN_KEYS}
-    for model_id, tok in by_model.items():
+    """Return list-price dollars by token purpose."""
+    totals = dict.fromkeys(TOKEN_KEYS, Decimal(0))
+    for model_id, tokens in by_model.items():
         rates, _ = rates_for_model(model_id)
-        for key in TOKEN_KEYS:
-            out[key] += tok.get(key, 0) / 1_000_000 * rates[key]
-    return out
+        for key, amount in _priced_tokens(tokens, rates).items():
+            totals[key] += amount
+    return {key: float(amount) for key, amount in totals.items()}
+
+
+CODEX_COUNTERS = ("input_tokens", "output_tokens", "cached_input_tokens", "cache_write_input_tokens")
+
+
+def codex_counters(usage):
+    """Read Codex's raw counters, including usage from older clients."""
+    if not isinstance(usage, dict):
+        return None
+    counts = {key: usage.get(key, 0) for key in CODEX_COUNTERS}
+    if not all(type(count) is int and count >= 0 for count in counts.values()):
+        return None
+    return counts
+
+
+def normalize_codex_tokens(usage):
+    """Split inclusive Codex input into uncached input, cache reads and cache writes."""
+    counts = codex_counters(usage)
+    if counts is None:
+        return None
+    reads = counts["cached_input_tokens"]
+    writes = counts["cache_write_input_tokens"]
+    uncached = counts["input_tokens"] - reads - writes
+    if uncached < 0:
+        return None
+    return {"input": uncached, "output": counts["output_tokens"], "cache_read": reads, "cache_write": writes}
+
+
+def codex_turn_economics(usage, model):
+    """Token buckets and API list-price estimate for a completed Codex turn."""
+    if not isinstance(usage, dict) or not {"input_tokens", "output_tokens"} <= usage.keys():
+        return None
+    tokens = normalize_codex_tokens(usage)
+    if tokens is None:
+        return None
+    cost = cost_of_decimal(tokens, model, allow_fallback=False)
+    return {"tokens": tokens, "estimated_usd": str(cost) if cost is not None else None}
+
+
+if __name__ == "__main__":
+    import json
+    import sys
+
+    request = json.load(sys.stdin)
+    if "sessions" in request:
+        prices = [cost_of_decimal(row["tokens"], row["model"], allow_fallback=False) for row in request["sessions"]]
+        json.dump([str(price) if price is not None else None for price in prices], sys.stdout)
+    else:
+        json.dump(codex_turn_economics(request["usage"], request.get("model")), sys.stdout)
