@@ -7,10 +7,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 
 ## [Unreleased]
 
+## [3.5.5] - 2026-12-16
+
 ### Fixed
 
 - **Install and upgrade no longer fail on a dirty `~/100xprism` clone.** `100xprism install`, `get.sh` and `update.sh` used to stop when the stable clone had local edits. They now save those edits to a named git stash (`100xprism auto-stash before update …`), pull, and print how to restore them with `git stash pop`. Nothing is discarded.
 - **Token dashboard windows are exact in every time zone.** East of UTC, the 30-day and other windows included one extra day because the cutoff was computed at local midnight and compared as a UTC date.
+
+### Documentation
+
+- The README and usage guide point to prism-ledger for long-term token-economics history (#124).
 
 ## [3.5.4] - 2026-12-11
 
