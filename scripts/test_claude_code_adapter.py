@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
+import io
 import json
 import os
 import sys
 import tempfile
 import unittest
+import unittest.mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "adapters"))
@@ -150,5 +152,153 @@ class TestClaudeCodeAdapter(unittest.TestCase):
             claude_code.SOURCE_DIR, claude_code.CACHE_FILE = orig_source, orig_cache
 
 
+
+def _response_line(msg_id, request_id, usage, block="text", session_id="s1", **extra):
+    o = {"type": "assistant", "sessionId": session_id, "requestId": request_id,
+         "timestamp": "2026-12-17T10:00:00Z",
+         "message": {"id": msg_id, "role": "assistant", "model": "claude-opus-5-5",
+                     "content": [{"type": block, block: "x"}], "usage": usage}}
+    o.update(extra)
+    return json.dumps(o) + "\n"
+
+
+USAGE = {"input_tokens": 2, "output_tokens": 172, "cache_read_input_tokens": 30979,
+         "cache_creation_input_tokens": 0}
+
+
+class TestUsageCountedOncePerResponse(unittest.TestCase):
+    """Claude Code writes one API response as one line per content block, each
+    repeating the full usage; forks copy earlier turns marked forkedFrom."""
+
+    def _parse(self, lines):
+        fd, path = tempfile.mkstemp(suffix=".jsonl")
+        with os.fdopen(fd, "w") as f:
+            f.writelines(lines)
+        self.addCleanup(os.remove, path)
+        return claude_code.parse_file(path)
+
+    def test_split_response_lines_count_once(self):
+        s = self._parse([_response_line("msg_1", "req_1", USAGE, "thinking"),
+                         _response_line("msg_1", "req_1", USAGE, "text")])
+        self.assertEqual(s["totals"], {"input": 2, "output": 172, "cache_read": 30979, "cache_write": 0})
+        self.assertEqual(s["msgs"], 1)
+        self.assertEqual(s["by_day_model"]["2026-12-17"]["claude-opus-5-5"]["output"], 172)
+
+    def test_later_line_of_a_response_credits_only_growth(self):
+        partial = dict(USAGE, output_tokens=40)
+        s = self._parse([_response_line("msg_1", "req_1", partial, "thinking"),
+                         _response_line("msg_1", "req_1", USAGE, "text"),
+                         _response_line("msg_2", "req_2", USAGE)])
+        self.assertEqual(s["totals"]["output"], 344)
+        self.assertEqual(s["totals"]["cache_read"], 61958)
+        self.assertEqual(s["msgs"], 2)
+
+    def test_forked_copies_are_not_counted(self):
+        fork = {"forkedFrom": {"sessionId": "orig", "messageUuid": "u"}, "requestSessionId": "orig"}
+        s = self._parse([_response_line("msg_old", "req_old", USAGE, session_id="fork", **fork),
+                         _response_line("msg_new", "req_new", USAGE, session_id="fork")])
+        self.assertEqual(s["totals"]["output"], 172)
+        self.assertEqual(s["msgs"], 1)
+
+    def test_split_response_across_incremental_checkpoints(self):
+        first, state = claude_code._parse_records([json.loads(_response_line("msg_1", "req_1", USAGE, "thinking"))])
+        second, _ = claude_code._parse_records([json.loads(_response_line("msg_1", "req_1", USAGE, "text"))],
+                                               state=json.loads(json.dumps(state)), summary=first)
+        self.assertEqual(second["totals"]["output"], 172)
+        self.assertEqual(second["msgs"], 1)
+
+
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestEdgePaths(unittest.TestCase):
+    """Content shapes, cache failures and scan reporting that real logs rarely hit."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.saved = (claude_code.SOURCE_DIR, claude_code.CACHE_FILE, claude_code.RECENT_RESPONSES)
+        claude_code.SOURCE_DIR = os.path.join(self.tmp, "projects")
+        claude_code.CACHE_FILE = os.path.join(self.tmp, "cache.json")
+
+    def tearDown(self):
+        claude_code.SOURCE_DIR, claude_code.CACHE_FILE, claude_code.RECENT_RESPONSES = self.saved
+
+    def test_classify_counts_every_content_shape(self):
+        comp = {key: 0 for key in ("model_output", "prompts", "code_authored", "tool_calls",
+                                   "files_read", "logs", "other_results")}
+        names = {"r": "Read", "b": "Bash", "o": "WebFetch"}
+        claude_code._classify("user", ["abc", 7, {"type": "tool_result", "tool_use_id": "r",
+                                                   "content": [{"text": "1234"}, "skip"]},
+                                       {"type": "tool_result", "tool_use_id": "b", "content": "12345"},
+                                       {"type": "tool_result", "tool_use_id": "o", "content": {"k": 1}}],
+                              comp, names)
+        claude_code._classify("assistant", {"not": "a list"}, comp, names)
+        self.assertEqual((comp["prompts"], comp["files_read"], comp["logs"]), (3, 4, 5))
+        self.assertEqual(comp["other_results"], len(json.dumps({"k": 1})))
+        self.assertEqual(claude_code._extract_text(None), "")
+
+    def test_only_recent_responses_are_remembered(self):
+        claude_code.RECENT_RESPONSES = 2
+        path = os.path.join(self.tmp, "s.jsonl")
+        with open(path, "w") as f:
+            for n in range(4):
+                f.write(_response_line(f"msg_{n}", f"req_{n}", USAGE))
+        state = claude_code.parse_incremental(path)["state"]
+        self.assertEqual(list(state["responses"]), ["msg_2|req_2", "msg_3|req_3"])
+
+    def test_cache_that_is_not_an_object_is_ignored(self):
+        with open(claude_code.CACHE_FILE, "w") as f:
+            f.write("[]")
+        with unittest.mock.patch("sys.stderr", new_callable=io.StringIO) as err:
+            self.assertEqual(claude_code.load_cache(), {})
+        self.assertIn("cache root is not an object", err.getvalue())
+
+    def test_unwritable_cache_warns_and_continues(self):
+        claude_code.CACHE_FILE = os.path.join(self.tmp, "missing-dir", "cache.json")
+        with unittest.mock.patch("sys.stderr", new_callable=io.StringIO) as err:
+            claude_code.save_cache({})
+        self.assertIn("could not write claude_code cache", err.getvalue())
+
+    def test_scan_survives_missing_and_vanishing_files_and_reports_progress(self):
+        self.assertEqual(claude_code.scan(), [])  # no projects folder at all
+        project = os.path.join(claude_code.SOURCE_DIR, "-Users-x-proj")
+        os.makedirs(project)
+        with open(os.path.join(project, "a.jsonl"), "w") as f:
+            f.write(_response_line("m", "r", USAGE))
+        os.symlink(os.path.join(self.tmp, "gone.jsonl"), os.path.join(project, "dangling.jsonl"))
+        calls = []
+        with unittest.mock.patch("sys.stderr", new_callable=io.StringIO) as err, \
+                unittest.mock.patch.object(claude_code, "FULL_SCAN_SECONDS", 0):
+            summaries = claude_code.scan(verbose=True, progress=lambda *a: calls.append(a))
+        self.assertEqual(len(summaries), 1)
+        self.assertIn("1 re-parsed", err.getvalue())
+        self.assertEqual(calls[0], (0, 2, 0, 0))
+        self.assertEqual(calls[-1], (2, 2, 1, 1))
+
+    def test_scan_reports_progress_every_200_parses(self):
+        project = os.path.join(claude_code.SOURCE_DIR, "-Users-x-proj")
+        os.makedirs(project)
+        for n in range(200):
+            with open(os.path.join(project, f"{n}.jsonl"), "w") as f:
+                f.write(_response_line(f"m{n}", f"r{n}", USAGE, session_id=f"s{n}"))
+        with unittest.mock.patch("sys.stderr", new_callable=io.StringIO) as err:
+            claude_code.scan(verbose=True)
+        self.assertIn("parsed 200 new/changed claude transcripts", err.getvalue())
+
+    def test_scan_skips_a_project_that_cannot_be_read(self):
+        os.makedirs(os.path.join(claude_code.SOURCE_DIR, "p"))
+        real = os.scandir
+
+        class Entry:
+            def __init__(self, entry):
+                self.entry, self.path = entry, entry.path
+
+            def is_dir(self):
+                return True
+
+            def stat(self):
+                raise OSError("gone")
+
+        with unittest.mock.patch.object(claude_code.os, "scandir", lambda d: [Entry(e) for e in real(d)]):
+            self.assertEqual(claude_code.scan(), [])

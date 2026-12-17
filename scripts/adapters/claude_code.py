@@ -13,6 +13,16 @@ user turn as a fallback — attribution for that path is a boundary heuristic: o
 a marker is seen, usage on subsequent lines is attributed to it until the next
 marker or a real attributionSkill supersedes it (same honesty convention as the
 existing character-count composition estimate below — never presented as exact).
+
+Token counting (verified against local transcripts on 2026-12-17):
+- One API response is often written as several lines (one per content block:
+  thinking, text, tool_use), and every line repeats the response's full
+  `usage`. Usage is credited once per response, keyed by `message.id` +
+  `requestId`; a later line of the same response credits only growth.
+- A forked or resumed session copies earlier turns into its own transcript,
+  marked `forkedFrom` (with `requestSessionId` naming the session that made the
+  request). The original transcript already counts those requests, so copies
+  are skipped.
 """
 import glob
 import json
@@ -31,8 +41,9 @@ TOOL = "claude-code"
 HOME = os.path.expanduser("~")
 SOURCE_DIR = os.path.join(HOME, ".claude", "projects")
 CACHE_FILE = os.path.join(HOME, ".claude", ".token-dashboard-cache.json")
-PARSER_VERSION = 1
-CACHE_VERSION = 5  # bump -> re-parse all transcripts (windowed attribution added)
+PARSER_VERSION = 2  # 2: usage once per API response; forked copies skipped
+CACHE_VERSION = 6  # bump -> re-parse all transcripts
+RECENT_RESPONSES = 512  # split lines of one response are adjacent; bounds checkpoint state
 FULL_SCAN_SECONDS = 1800
 HOT_FILE_SECONDS = 86400
 _MEM_PAYLOAD = None
@@ -50,11 +61,6 @@ def _add(dst, i, o, cr, cw):
     dst["output"] += o
     dst["cache_read"] += cr
     dst["cache_write"] += cw
-
-
-def _lines(path):
-    with open(path, errors="ignore") as fh:
-        yield from fh
 
 
 COMP_CATS = ["prompts", "model_output", "code_authored", "tool_calls",
@@ -176,6 +182,7 @@ def _parse_records(records, state=None, summary=None):
     prev_attr_skill = state.get("prev_attr_skill", None)
     skill_exact = set(summary.get("skill_exact", []))
     agent_id = summary.get("agent_id") or state.get("agent_id")
+    credited = dict(state.get("responses") or {})  # "message.id|requestId" -> usage already credited
     observed = _incremental.observations(summary)
 
     for o in records:
@@ -219,6 +226,8 @@ def _parse_records(records, state=None, summary=None):
             u = o.get("usage") if isinstance(o.get("usage"), dict) else None
         if not isinstance(u, dict):
             continue
+        if o.get("forkedFrom"):
+            continue  # a turn copied from another session, which counts it in its own transcript
         i = u.get("input_tokens", 0) or 0
         ot = u.get("output_tokens", 0) or 0
         cr = u.get("cache_read_input_tokens", 0) or 0
@@ -226,10 +235,25 @@ def _parse_records(records, state=None, summary=None):
         if any(key in u for key in ("input_tokens", "cache_read_input_tokens",
                                      "cache_creation_input_tokens")):
             _incremental.observe_context(observed, i + cr + cw)
+        response = None
+        if isinstance(m, dict) and (m.get("id") or o.get("requestId")):
+            response = f"{m.get('id') or ''}|{o.get('requestId') or ''}"
+        new_response = True
+        if response is not None:
+            reported = [i, ot, cr, cw]
+            before = credited.pop(response, None)
+            if before is not None:  # the same response again: credit only what grew
+                new_response = False
+                i, ot, cr, cw = (max(0, now - was) for now, was in zip(reported, before))
+                reported = [max(now, was) for now, was in zip(reported, before)]
+            credited[response] = reported
+            while len(credited) > RECENT_RESPONSES:
+                credited.pop(next(iter(credited)))
         if not (i or ot or cr or cw):
             continue
-        msgs += 1
-        turns += 1
+        if new_response:
+            msgs += 1
+            turns += 1
         _add(totals, i, ot, cr, cw)
         model = (m.get("model") if isinstance(m, dict) else None) or "unknown"
         _add(by_model[model], i, ot, cr, cw)
@@ -279,7 +303,8 @@ def _parse_records(records, state=None, summary=None):
     aggregate.update(observed)
     return aggregate, {"tool_names": tool_names,
                        "current_marker_segment": current_marker_segment,
-                       "prev_attr_skill": prev_attr_skill, "agent_id": agent_id}
+                       "prev_attr_skill": prev_attr_skill, "agent_id": agent_id,
+                       "responses": credited}
 
 
 def parse_file(path):
