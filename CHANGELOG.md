@@ -7,6 +7,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 
 ## [Unreleased]
 
+### Fixed
+
+- Token economics counts each Claude Code API response once. Claude Code writes a response as one line per content block, each repeating the full usage, so most sessions were counted about twice. Turns copied into a forked or resumed session (`forkedFrom`) are no longer counted again.
+- Codex sub-agent threads are counted as part of their session. They previously shared the root thread's contribution and were dropped. A forked thread's inherited token counter is no longer credited to it.
+- Both parsers have new versions, so the next collection re-parses every transcript and replaces the stored totals.
+- The packaging test reads `npm pack --json` output from npm 11 and later, which is an object keyed by package name rather than an array.
+- Running the test suite no longer unloads your token-economics LaunchAgent. One lifecycle test ran the real `launchctl bootout` with a temporary plist that carries the same label, which stopped background collection until the next install.
+
 ## [3.6.0] - 2026-12-16
 
 ### Added

@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
+import io
 import json
 import os
 import sys
 import tempfile
 import unittest
+import unittest.mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import adapters.codex as codex
@@ -138,6 +140,120 @@ class TestCodexAdapter(unittest.TestCase):
             self.assertTrue(summaries[0]["project"].endswith("proj"))
         finally:
             codex.SOURCE_DIR, codex.CACHE_FILE = orig_source, orig_cache
+
+
+
+def _subthread_lines():
+    """A forked sub-agent thread: its first reading's running total includes a
+    counter inherited from the parent thread; only last_token_usage is its own."""
+    def count(total, last):
+        return json.dumps({"timestamp": "2026-12-16T17:13:51.288Z", "type": "event_msg",
+                           "payload": {"type": "token_count", "info": {
+                               "total_token_usage": total, "last_token_usage": last}}}) + "\n"
+    inherited = {"input_tokens": 2000, "cached_input_tokens": 1500, "output_tokens": 91, "total_tokens": 2091}
+    call1 = {"input_tokens": 100, "cached_input_tokens": 60, "output_tokens": 5, "total_tokens": 105}
+    call2 = {"input_tokens": 200, "cached_input_tokens": 150, "output_tokens": 10, "total_tokens": 210}
+    after1 = {k: inherited[k] + call1[k] for k in call1}
+    after2 = {k: after1[k] + call2[k] for k in call2}
+    return [
+        json.dumps({"timestamp": "2026-12-16T17:13:51.257Z", "type": "session_meta",
+                    "payload": {"id": "child-thread", "session_id": "root-session",
+                                "parent_thread_id": "root-session", "subagent_history_start_ordinal": 5,
+                                "cwd": "/Users/x/proj"}}) + "\n",
+        json.dumps({"timestamp": "2026-12-16T17:13:51.260Z", "type": "turn_context",
+                    "payload": {"model": "gpt-5.5"}}) + "\n",
+        count(after1, call1),
+        count(after1, call1),  # a repeated reading is not a new call
+        count(after2, call2),
+    ]
+
+
+class TestSubagentThreads(unittest.TestCase):
+    def _parse(self, lines):
+        fd, path = tempfile.mkstemp(suffix=".jsonl")
+        with os.fdopen(fd, "w") as f:
+            f.writelines(lines)
+        self.addCleanup(os.remove, path)
+        return path, codex.parse_file(path)
+
+    def test_inherited_counter_is_not_credited(self):
+        _, s = self._parse(_subthread_lines())
+        self.assertEqual(s["totals"], {"input": 90, "output": 15, "cache_read": 210, "cache_write": 0})
+
+    def test_subthread_is_a_subagent_of_the_root_session(self):
+        import importlib.util
+        path, s = self._parse(_subthread_lines())
+        self.assertEqual((s["session_id"], s["agent_id"]), ("root-session", "child-thread"))
+        self.assertEqual(s["main_tokens"], {"input": 0, "output": 0, "cache_read": 0, "cache_write": 0})
+        self.assertEqual(s["subagent_tokens"], s["totals"])
+        spec = importlib.util.spec_from_file_location(
+            "token_collector", os.path.join(os.path.dirname(os.path.abspath(__file__)), "token-collector.py"))
+        collector = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(collector)
+        self.assertEqual(collector.contribution_key("codex", path, s), "codex:root-session:child-thread")
+        _, root = self._parse(_rollout_lines())
+        self.assertEqual(collector.contribution_key("codex", "root.jsonl", root), "codex:abc-123:main")
+
+
+
+class TestEdgePaths(unittest.TestCase):
+    """Malformed events, cache failures and scan reporting."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.saved = (codex.SOURCE_DIR, codex.CACHE_FILE)
+        codex.SOURCE_DIR = os.path.join(self.tmp, "sessions")
+        codex.CACHE_FILE = os.path.join(self.tmp, "cache.json")
+        os.makedirs(codex.SOURCE_DIR)
+
+    def tearDown(self):
+        codex.SOURCE_DIR, codex.CACHE_FILE = self.saved
+
+    def _rollout(self, name, lines):
+        path = os.path.join(codex.SOURCE_DIR, name)
+        with open(path, "w") as f:
+            f.writelines(lines)
+        return path
+
+    def test_events_that_carry_no_usable_counts_are_skipped(self):
+        def event(payload):
+            return json.dumps({"timestamp": "2026-07-09T10:00:00Z", "type": "event_msg", "payload": payload}) + "\n"
+        lines = _rollout_lines()
+        lines[2:2] = [
+            json.dumps({"type": "session_meta", "payload": {"session_id": "later", "id": "later"}}) + "\n",
+            json.dumps({"type": "turn_context", "payload": {}}) + "\n",
+            event({"type": "agent_message"}),
+            event({"type": "token_count", "info": {}}),
+        ]
+        s = codex.parse_file(self._rollout("a.jsonl", lines))
+        self.assertEqual(s["session_id"], "abc-123")
+        self.assertEqual(s["totals"], {"input": 1800, "output": 250, "cache_read": 1200, "cache_write": 0})
+        # cached > input cannot be split into uncached input: dropped, never negative
+        bad = _rollout_lines()[:2] + [event({"type": "token_count", "info": {"total_token_usage": {
+            "input_tokens": 10, "cached_input_tokens": 50, "output_tokens": 1, "total_tokens": 11}}})]
+        s = codex.parse_file(self._rollout("b.jsonl", bad))
+        self.assertEqual(s["totals"], {"input": 0, "output": 0, "cache_read": 0, "cache_write": 0})
+
+    def test_scan_uses_the_cache_and_reports_progress(self):
+        for n in range(25):  # progress is reported every 25 files
+            self._rollout(f"{n:02}.jsonl", _rollout_lines())
+        os.symlink(os.path.join(self.tmp, "gone.jsonl"), os.path.join(codex.SOURCE_DIR, "dangling.jsonl"))
+        calls = []
+        with unittest.mock.patch("sys.stderr", new_callable=io.StringIO) as err:
+            first = codex.scan(verbose=True, progress=lambda *a: calls.append(a))
+            again = codex.scan(progress=lambda *a: calls.append(a))
+        self.assertEqual(sorted(map(json.dumps, first)), sorted(map(json.dumps, again)))
+        self.assertIn("(25 re-parsed, 1 cached)", err.getvalue())
+        self.assertEqual(calls, [(0, 26, 0, 0), (25, 26, 25, 0), (26, 26, 25, 1),
+                                 (0, 26, 0, 0), (25, 26, 0, 25), (26, 26, 0, 26)])
+        days = list(codex.iter_dir_days(first[:1]))
+        self.assertEqual([(d.day, d.input, d.output) for d in days], [("2026-07-09", 1800, 250)])
+
+    def test_unwritable_cache_warns_and_continues(self):
+        codex.CACHE_FILE = os.path.join(self.tmp, "missing-dir", "cache.json")
+        with unittest.mock.patch("sys.stderr", new_callable=io.StringIO) as err:
+            codex.save_cache({})
+        self.assertIn("could not write codex cache", err.getvalue())
 
 
 if __name__ == "__main__":

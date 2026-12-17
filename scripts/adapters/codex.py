@@ -15,6 +15,16 @@ cumulative values are credited directly, rather than computing a negative
 delta against the stale pre-reset baseline (which would silently discard real
 usage via clamping).
 
+The first reading of a rollout credits that reading's own usage
+(`last_token_usage`), not its running total: a forked sub-agent thread starts
+with a counter inherited from the thread it forked from, which that thread
+already counted. The same applies after a counter reset.
+
+Sub-agent threads (`session_meta.parent_thread_id`) are their own rollout
+files. They carry the root session's `session_id` and are recorded as a
+sub-agent contribution (agent id = the thread id) to that session, the way
+Claude Code sub-agents are, instead of colliding with the root thread.
+
 Codex's input total includes cache reads and, when reported, cache writes.
 The shared pricing module splits that total into the same token buckets used
 for Factory turns.
@@ -35,7 +45,7 @@ TOOL = "codex"
 HOME = os.path.expanduser("~")
 SOURCE_DIR = os.path.join(HOME, ".codex", "sessions")
 CACHE_FILE = os.path.join(HOME, ".claude", ".token-dashboard-codex-cache.json")
-PARSER_VERSION = 2
+PARSER_VERSION = 3  # 3: sub-agent threads counted; inherited counters not credited
 CACHE_VERSION = 2
 
 
@@ -48,11 +58,6 @@ def _add(dst, i, o, cr, cw):
     dst["output"] += o
     dst["cache_read"] += cr
     dst["cache_write"] += cw
-
-
-def _lines(path):
-    with open(path, errors="ignore") as fh:
-        yield from fh
 
 
 def _parse_records(records, state=None, summary=None):
@@ -78,6 +83,7 @@ def _parse_records(records, state=None, summary=None):
     by_day_model = _incremental.restore(by_day_model, summary.get("by_day_model", {}))
     main_subagent_by_day = _incremental.restore(main_subagent_by_day, summary.get("main_subagent_by_day", {}))
     session_id = summary.get("session_id", None)
+    agent_id = summary.get("agent_id") or state.get("agent_id")
     cwd = summary.get("cwd", None)
     msgs = summary.get("msgs", 0)
     current_model = state.get("current_model", "unknown")
@@ -89,8 +95,11 @@ def _parse_records(records, state=None, summary=None):
         t = o.get("type")
         if t == "session_meta":
             payload = o.get("payload") or {}
-            session_id = payload.get("session_id") or payload.get("id")
-            cwd = payload.get("cwd")
+            if session_id is None:  # the first session_meta describes this rollout's own thread
+                session_id = payload.get("session_id") or payload.get("id")
+                if payload.get("parent_thread_id") and payload.get("id"):
+                    agent_id = payload["id"]
+            cwd = payload.get("cwd") or cwd
             continue
         if t == "turn_context":
             model = (o.get("payload") or {}).get("model")
@@ -109,7 +118,10 @@ def _parse_records(records, state=None, summary=None):
         if cum is None:
             continue
         if prev_cum is None or any(cum[key] < prev_cum.get(key, 0) for key in cum):
-            delta = cum  # first event or a cumulative counter reset
+            # First reading or a counter reset: the running total may include usage
+            # inherited from a parent thread, so credit only this reading's own usage.
+            delta = pricing.codex_counters(last) if isinstance(last, dict) else None
+            delta = cum if delta is None else delta
         else:
             delta = {key: value - prev_cum.get(key, 0) for key, value in cum.items()}
         prev_cum = cum
@@ -125,7 +137,7 @@ def _parse_records(records, state=None, summary=None):
         _add(by_model[current_model], *counts)
         _add(by_day[day], *counts)
         _add(by_day_model[day][current_model], *counts)
-        _add(main_subagent_by_day[day]["main"], *counts)
+        _add(main_subagent_by_day[day]["subagent" if agent_id else "main"], *counts)
 
     aggregate = {
         "totals": totals,
@@ -138,15 +150,16 @@ def _parse_records(records, state=None, summary=None):
         "turns": msgs,
         "first_fixed": 0,
         "session_id": session_id,
-        "main_tokens": dict(totals),
-        "subagent_tokens": _empty(),
+        "agent_id": agent_id,
+        "main_tokens": _empty() if agent_id else dict(totals),
+        "subagent_tokens": dict(totals) if agent_id else _empty(),
         "by_skill": {},
         "skill_invocations": {},
         "skill_exact": [],
         "cwd": cwd,
     }
     aggregate.update(observed)
-    return aggregate, {"current_model": current_model, "prev_cum": prev_cum}
+    return aggregate, {"current_model": current_model, "prev_cum": prev_cum, "agent_id": agent_id}
 
 
 def parse_file(path):
