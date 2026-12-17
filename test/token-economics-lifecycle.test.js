@@ -168,8 +168,13 @@ test('empty candidate sidecars left by some SQLite builds do not block cutover',
 })
 test('missing interpreter unloads owned job and preserves its file for repair', () => {
   const {source,api,home}=realFixture(); api.install(source)
-  const broken=economics.createLifecycle({home,platform:'darwin',python:'/no-such-python',run:require('node:child_process').spawnSync})
+  // Never run the real launchctl here: `bootout gui/<uid> <plist>` unloads by the plist's
+  // label, which is the user's own com.100xprism.token-economics job.
+  const {spawnSync}=require('node:child_process'), launchctl=[]
+  const run=(command,args,opts)=>command==='launchctl'?(launchctl.push(args),{status:0,stdout:''}):spawnSync(command,args,opts)
+  const broken=economics.createLifecycle({home,platform:'darwin',python:'/no-such-python',run})
   assert.throws(()=>broken.python(),/Restore python3/)
+  assert.deepEqual(launchctl,[['bootout',`gui/${process.getuid()}`,broken.agent]])
   assert.ok(fs.existsSync(api.agent))
 })
 test('purge refuses symlinked database before removing any owned data', () => {
