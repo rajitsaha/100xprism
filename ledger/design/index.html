@@ -531,7 +531,8 @@ only their own data. Admins approve members and, after two-factor sign-in, can v
 recorded and shown to the member on their Account page. Machines never hold a database password: their token can
 only upload. Only spend, tokens, task status and dependencies are uploaded; prompts, transcripts, plan text and
 file paths stay on the machine.</p>
-<p>Deploying it (Supabase Free + Vercel Hobby): <a href="https://github.com/rajitsaha/100xprism-factory/blob/main/docs/portal-deploy.md">docs/portal-deploy.md</a>. Design and
+<p>Connecting machines and inviting people: <a href="../../ledger/connect/">docs/portal-connect.md</a>.
+Deploying it (Supabase Free + Vercel Hobby): <a href="../../ledger/deploy/">docs/portal-deploy.md</a>. Design and
 security model: <a href="https://github.com/rajitsaha/100xprism-factory/blob/main/docs/hosted-portal-prd.md">docs/hosted-portal-prd.md</a>.</p>
 <h2 id="data-model-schema-ledger">Data model (schema <code>ledger</code>)</h2>
 <ul>
@@ -551,7 +552,7 @@ security model: <a href="https://github.com/rajitsaha/100xprism-factory/blob/mai
 <li><strong>Each invocation counted once.</strong> Invocation ids are random and unique, so a copy in another lineage or on another host is the same invocation. <code>factory_usage</code> and the dashboard count its newest copy.</li>
 <li><strong>Never rolled back.</strong> A stale copy (an old file or a restored backup) cannot replace a newer row: <code>usage.updated_at</code>, the usage field rank, <code>epics.updated_at</code> and <code>tasks.state_changed_at</code> only move forward. Skipped rows are reported as <code>rows_stale</code>.</li>
 <li><strong>Token sessions stay current.</strong> A session still present in token economics replaces its day × model rows, so re-attributed tokens are not counted twice. Sessions that disappear from the source are kept.</li>
-<li><strong>Stable host name.</strong> The first <code>collect</code> saves this machine's name to <code>~/.config/prism-ledger/host</code>, so renaming the machine does not file its history twice. <code>PRISM_LEDGER_HOST</code> overrides it.</li>
+<li><strong>Stable host name.</strong> The first <code>collect</code> saves this machine's name to <code>~/.config/prism-ledger/host</code>, so renaming the machine does not file its history twice. <code>PRISM_LEDGER_HOST</code> overrides it. Two machines of one person need different names, or their data mixes (<a href="../../ledger/connect/#connect-a-machine">how to set one</a>).</li>
 </ul>
 <p>Rows are kept per host, so several machines can write to the same database. A ledger created by an earlier release is upgraded in place by <code>prism-ledger migrate</code> (<code>collect</code> never changes the schema and stops until it is current): existing rows become the first lineage. Upgrade prism-ledger on every machine that writes to the ledger; an older <code>collect</code> stops with an <code>ON CONFLICT</code> error against the migrated schema instead of writing duplicates.</p>
 <h2 id="when-a-collection-fails">When a collection fails</h2>

@@ -424,9 +424,33 @@
 <pre class="highlight"><code class="language-bash">cd ~
 uv tool install 100xprism-factory          # or: npm install -g 100xprism-factory  /  pipx install 100xprism-factory
 export PATH="$HOME/.local/bin:$PATH"       # add to ~/.zshrc or ~/.bashrc
-100xprism-factory install --database sqlite
+100xprism-factory install                  # one stop: Factory, 100xPrism and prism-ledger
 100xprism-factory doctor --json            # every check should say ready</code></pre>
 <p><code>install</code> puts the <code>/factory</code> skill in <code>~/.claude/skills/factory</code>, creates the database, installs or updates 100xPrism and prism-ledger, and starts prism-ledger's background scanner and dashboard (http://127.0.0.1:8766/). Pass <code>--no-companions</code> to skip the companions.</p>
+<p><strong>Where usage history lives</strong> (releases after 0.5.0). Usage is always collected on this machine first; with a portal, you then sign in and it is uploaded, now and every hour.</p>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>Where history goes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>100xprism-factory install</code></td>
+<td>Asks once</td>
+</tr>
+<tr>
+<td><code>100xprism-factory install --local</code></td>
+<td>This machine only</td>
+</tr>
+<tr>
+<td><code>100xprism-factory install --portal https://&lt;portal&gt;</code></td>
+<td>This machine and a central portal shared by your machines or team</td>
+</tr>
+</tbody>
+</table>
+<p>More machines, inviting people, and fixes: <a href="../ledger/connect/">Connect machines and people</a>.</p>
 <p><strong>Postgres instead of SQLite</strong> (Factory runs it in Docker, or uses yours):</p>
 <pre class="highlight"><code class="language-bash">uv tool install '100xprism-factory[postgres]'
 100xprism-factory install --database postgres     # set FACTORY_DATABASE_URL first to use your own server</code></pre>
@@ -564,7 +588,11 @@ uv tool uninstall 100xprism-factory               # or: npm uninstall -g 100xpri
 <td>Components, state, handoffs, gates; CLI contract and behavior</td>
 </tr>
 <tr>
-<td><a href="https://github.com/rajitsaha/100xprism-factory/blob/main/docs/portal-deploy.md">Hosted portal: deploy</a> · <a href="https://github.com/rajitsaha/100xprism-factory/blob/main/docs/hosted-portal-prd.md">design</a></td>
+<td><a href="../ledger/connect/">Hosted portal: connect</a></td>
+<td>Connect machines, invite people, fix or disconnect a machine</td>
+</tr>
+<tr>
+<td><a href="../ledger/deploy/">Hosted portal: deploy</a> · <a href="https://github.com/rajitsaha/100xprism-factory/blob/main/docs/hosted-portal-prd.md">design</a></td>
 <td>The shared prism-ledger dashboard on Vercel + Supabase</td>
 </tr>
 </tbody>

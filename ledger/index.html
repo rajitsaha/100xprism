@@ -375,7 +375,7 @@
 <li>Optional: a Postgres database (a free Supabase or Neon project) or a hosted portal URL, to keep history off this machine</li>
 </ul>
 <h2 id="install">Install</h2>
-<p>If you use 100xPrism Factory, <code>100xprism-factory install</code> already installed it and started its services. Otherwise:</p>
+<p>If you use <a href="https://github.com/rajitsaha/100xprism-factory">100xPrism Factory</a>, <code>100xprism-factory install</code> already installed it and started its services; after Factory 0.5.0 it can also connect this machine to a portal (<code>--portal https://&lt;portal&gt;</code>). Otherwise:</p>
 <pre class="highlight"><code class="language-bash">uv tool install prism-ledger                 # or: pipx install prism-ledger
 export PATH="$HOME/.local/bin:$PATH"         # add to ~/.zshrc or ~/.bashrc
 prism-ledger service install                 # scanner every minute + dashboard, now and at every login
@@ -391,7 +391,8 @@ prism-ledger collect                         # first upload; safe to repeat
 prism-ledger service install                 # adds the hourly collection</code></pre>
 <p><strong>Or connect to a hosted portal</strong> (no database password on this machine):</p>
 <pre class="highlight"><code class="language-bash">prism-ledger login --portal https://&lt;portal&gt;.vercel.app     # approve in the browser
-prism-ledger push                                            # the hourly job runs `sync` from now on</code></pre>
+prism-ledger service install                                # adds the hourly upload; run it after login</code></pre>
+<p>More machines, machine names, Linux, and inviting people: <a href="../ledger/connect/">Connect machines and people</a>.</p>
 <h2 id="update">Update</h2>
 <pre class="highlight"><code class="language-bash">uv tool install --upgrade prism-ledger       # or: pipx upgrade prism-ledger
 prism-ledger service install                 # restarts the jobs on the new code (keeps your port)</code></pre>
@@ -475,8 +476,10 @@ tail -50 ~/.local/share/prism-ledger/collect.log   # also dashboard.log, scanner
 <p>A failed collection commits nothing and is retried on the next hourly run, so no data is lost.</p>
 <h2 id="documentation">Documentation</h2>
 <ul>
+<li><a href="../">100xPrism</a> (workflows and quality gates) and <a href="https://github.com/rajitsaha/100xprism-factory">100xPrism Factory</a> (plan to release), the tools it reports on</li>
 <li><a href="../ledger/design/">Design</a>: sources, background jobs, scanner, dashboard pages, every command, data model, and why the numbers stay exact</li>
-<li><a href="https://github.com/rajitsaha/100xprism-factory/blob/main/docs/portal-deploy.md">Hosted portal deploy</a> (Supabase + Vercel) · <a href="https://github.com/rajitsaha/100xprism-factory/blob/main/docs/hosted-portal-prd.md">portal design and security model</a></li>
+<li><a href="../ledger/connect/">Connect machines and people to a portal</a></li>
+<li><a href="../ledger/deploy/">Hosted portal deploy</a> (Supabase + Vercel) · <a href="https://github.com/rajitsaha/100xprism-factory/blob/main/docs/hosted-portal-prd.md">portal design and security model</a></li>
 <li>Tests: <code>uv run pytest</code> (starts a throwaway <code>postgres:16</code> in Docker, or set <code>PRISM_LEDGER_TEST_URL</code>)</li>
 </ul>
 </main>

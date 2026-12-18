@@ -396,6 +396,34 @@ export PATH="$HOME/.local/bin:$PATH"
 <h2 id="dashboard-and-codex-setup">Dashboard and Codex setup</h2>
 <p><code>100xprism-factory dashboard --open</code> reopens an existing integrated dashboard. To start a separate instance or work around a port occupied by another app, use <code>100xprism-factory dashboard --port 8767 --open</code>.</p>
 <p>For Codex sessions or the default Claude–Codex pair loop, run <code>npm install -g @openai/codex</code> and <code>codex login</code>. Check <code>command -v codex</code> in the shell that launches Factory if the installer reports Codex as missing.</p>
+<h2 id="where-usage-history-lives">Where usage history lives</h2>
+<table>
+<thead>
+<tr>
+<th>Choice</th>
+<th>Set it up</th>
+<th>Use it for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>This machine only</td>
+<td><code>100xprism-factory install --local</code></td>
+<td>One laptop</td>
+</tr>
+<tr>
+<td>A central portal</td>
+<td><code>100xprism-factory install --portal https://&lt;portal&gt;</code></td>
+<td>Several machines or a team. Machines hold no database password. <a href="../../ledger/connect/">Guide</a></td>
+</tr>
+<tr>
+<td>Your own Postgres</td>
+<td><code>PRISM_LEDGER_DATABASE_URL</code>, below</td>
+<td>One person who wants direct database access</td>
+</tr>
+</tbody>
+</table>
+<p><code>--local</code> and <code>--portal</code> need a release after 0.5.0. Usage is collected on the machine first in every case. The answer is saved in <code>~/.local/state/100xprism-factory/usage-history.json</code>; pass the other option to change it. A connected machine keeps uploading until you run <code>prism-ledger logout</code>.</p>
 <h2 id="remote-data-on-supabase-optional">Remote data on Supabase (optional)</h2>
 <p>There are two separate settings, and you can use either one or both:</p>
 <ul>

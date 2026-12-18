@@ -426,6 +426,26 @@ prism-ledger service status               # scanner, dashboard, hourly collectio
 <td>Read the stderr tail in the message; <code>docker logs factory-pg-&lt;id&gt;-db</code>. A port clash or full disk are typical.</td>
 </tr>
 <tr>
+<td><code>invalid_portal</code></td>
+<td><code>--portal</code> is not a plain <code>https://</code> address</td>
+<td>Give the address only, such as <code>https://example.vercel.app</code>, with no path.</td>
+</tr>
+<tr>
+<td><code>portal_needs_companions</code></td>
+<td><code>--portal</code> with <code>--no-companions</code> or <code>FACTORY_COMPANIONS=off</code></td>
+<td>Drop one of them: the portal connection belongs to prism-ledger.</td>
+</tr>
+<tr>
+<td><code>device_code_needs_portal</code></td>
+<td><code>--device-code</code> without <code>--portal</code></td>
+<td>Add <code>--portal https://&lt;portal&gt;</code>.</td>
+</tr>
+<tr>
+<td><code>Not connected to the portal yet</code></td>
+<td>The portal sign-in was skipped, declined, or is waiting for an admin</td>
+<td>Usage keeps collecting on this machine. Run <code>100xprism-factory install --portal https://&lt;portal&gt;</code> again (<a href="../../ledger/connect/">guide</a>).</td>
+</tr>
+<tr>
 <td><code>schema_incompatible</code></td>
 <td>The database was migrated by a newer Factory</td>
 <td>Upgrade Factory to that version or later.</td>

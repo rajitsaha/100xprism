@@ -369,11 +369,11 @@
 <p>Prerequisites: macOS or Linux, Python 3.11+, Git, the GitHub CLI (<code>gh auth login</code>), Claude Code, <a href="../../">100xPrism</a> (Node.js 18+, for <code>100xprism init</code>), and a running Docker Engine. Workers run inside an OS sandbox, Seatbelt on macOS or bubblewrap on Linux (<code>apt install bubblewrap</code>).</p>
 <pre class="highlight"><code class="language-bash">cd ~                                 # once per machine, from your home folder
 npm install -g 100xprism-factory@latest   # or: pipx install 100xprism-factory
-100xprism-factory install --database sqlite   # /factory skill + SQLite schema; also installs the latest 100xprism and prism-ledger
+100xprism-factory install             # one stop: /factory skill, SQLite schema, the latest 100xprism and prism-ledger
 export PATH="$HOME/.local/bin:$PATH"  # put this in your shell profile
-prism-ledger collect                 # sets up and loads the ledger database
 cd /path/to/project &amp;&amp; 100xprism init
 100xprism-factory doctor --repo . --json</code></pre>
+<p>After 0.5.0, <code>install</code> asks once, at a terminal, whether usage history stays on this machine (<code>--local</code>) or also goes to a central portal (<code>--portal https://&lt;portal&gt;</code>). Scripts and agents are never asked. See <a href="../../ledger/connect/">Connect machines and people to the portal</a>; for your own Postgres instead, see <a href="../../factory/configuration/#remote-data-on-supabase-optional">Remote data on Supabase</a>.</p>
 <p>Each release is published under the same version in three places.</p>
 <table>
 <thead>

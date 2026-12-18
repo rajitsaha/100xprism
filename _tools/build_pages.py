@@ -33,6 +33,10 @@ PAGES = [
      "Scan, show and keep AI usage: log scanner, dashboard, and Postgres cost ledger."),
     ("ledger/design", "prism-ledger/docs/DESIGN.md", "ledger", "prism-ledger design",
      "Sources, background jobs, scanner, dashboard, data model, and why the numbers stay exact."),
+    ("ledger/connect", "docs/portal-connect.md", "ledger", "Connect machines and people",
+     "Send usage from every machine to one portal, invite people, and fix or disconnect a machine."),
+    ("ledger/deploy", "docs/portal-deploy.md", "ledger", "Deploy the portal",
+     "Run the shared prism-ledger dashboard on Vercel and Supabase."),
 ]
 SITE_OF = {src: path for path, src, *_ in PAGES}
 SITE_OF["prism-ledger"] = "ledger"

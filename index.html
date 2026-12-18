@@ -1251,15 +1251,18 @@ cp ~/100xprism/github-actions/release.yml .github/workflows/release.yml</code></
   <figure style="margin:18px 0 8px"><img src="img/how-it-fits.svg" alt="How 100xPrism, Factory and prism-ledger fit together" loading="lazy" style="width:100%;border:1px solid var(--line,#d8dde6);border-radius:14px;background:#fff"></figure>
   <figure style="margin:8px 0 18px"><img src="img/one-time-setup.svg" alt="One-time setup in five steps" loading="lazy" style="width:100%;border:1px solid var(--line,#d8dde6);border-radius:14px;background:#fff"></figure>
   
-  <p style="font-size:.9rem;color:var(--muted);margin-top:4px">The token-economics store lives on one machine. <a href="ledger/">prism-ledger</a> copies it read-only, together with <a href="factory/">100xprism-factory</a> spend per task, epic and PR, into a Postgres database you own (Supabase or Neon). It runs hourly, keeps an append-only audit trail and daily local snapshots, and serves a combined dashboard on <code>127.0.0.1</code>. Unknown costs stay unknown, never <code>$0</code>. Nothing is sent unless you configure a database.</p>
-  <p style="font-size:.9rem;color:var(--muted)">Set it up <strong>once per machine, from your home folder</strong>. <code>100xprism-factory install</code> installs the latest 100xprism and prism-ledger for you. Database setup belongs to prism-ledger.</p>
+  <p style="font-size:.9rem;color:var(--muted);margin-top:4px">The token-economics store lives on one machine. <a href="ledger/">prism-ledger</a> copies it read-only, together with <a href="factory/">100xprism-factory</a> spend per task, epic and PR, into a Postgres database you own (Supabase or Neon) or a <a href="ledger/connect/">central portal</a> shared by your machines or team. It runs hourly, keeps an append-only audit trail and daily local snapshots, and serves a combined dashboard on <code>127.0.0.1</code>. Unknown costs stay unknown, never <code>$0</code>. Nothing is sent unless you configure a database or sign in to a portal.</p>
+  <p style="font-size:.9rem;color:var(--muted)">Set it up <strong>once per machine, from your home folder</strong>. <code>100xprism-factory install</code> is the one-stop command: it sets up Factory and installs the latest 100xprism and prism-ledger. It needs Docker running.</p>
   <pre><code>cd ~
 npm install -g 100xprism-factory@latest        <span class="c-cmt"># once per machine</span>
-100xprism-factory install --database sqlite    <span class="c-cmt"># also installs the latest 100xprism + prism-ledger</span>
+100xprism-factory install                      <span class="c-cmt"># Factory + the latest 100xprism + prism-ledger</span>
 export PATH="$HOME/.local/bin:$PATH"           <span class="c-cmt"># add to ~/.zshrc so prism-ledger is found</span>
 prism-ledger service status                    <span class="c-cmt"># scanner and dashboard running</span>
 100xprism-factory dashboard --open             <span class="c-cmt"># spend by day, model and task</span></code></pre>
-  <p style="font-size:.9rem;color:var(--muted)"><strong>Keep history on Supabase.</strong> Save your Supabase <em>Session pooler</em> URL (Supabase › Connect › Session pooler) for prism-ledger, create the schema, then collect. URL-encode <code>@</code>, <code>:</code> or <code>/</code> in the password. To run Factory itself on Supabase, see <a href="factory/configuration/#remote-data-on-supabase-optional">Factory configuration</a>.</p>
+  <p style="font-size:.9rem;color:var(--muted)"><strong>Choose where history lives</strong> (Factory releases after 0.5.0). <code>install</code> asks once; usage is always collected on your machine first. With a portal, you then sign in and it is uploaded, now and every hour. More machines, inviting people, and setup without Factory or Docker: <a href="ledger/connect/">Connect machines and people</a>.</p>
+  <pre><code>100xprism-factory install --local                      <span class="c-cmt"># this machine only</span>
+100xprism-factory install --portal https://&lt;portal&gt;    <span class="c-cmt"># this machine and a central portal</span></code></pre>
+  <p style="font-size:.9rem;color:var(--muted)"><strong>Or keep history in your own Supabase.</strong> Save your Supabase <em>Session pooler</em> URL (Supabase › Connect › Session pooler) for prism-ledger, create the schema, then collect. URL-encode <code>@</code>, <code>:</code> or <code>/</code> in the password. To run Factory itself on Supabase, see <a href="factory/configuration/#remote-data-on-supabase-optional">Factory configuration</a>.</p>
   <pre><code>mkdir -p ~/.config/prism-ledger
 echo 'PRISM_LEDGER_DATABASE_URL=postgresql://…' &gt; ~/.config/prism-ledger/.env
 chmod 600 ~/.config/prism-ledger/.env
@@ -1508,6 +1511,7 @@ prism-ledger service install                   <span class="c-cmt"># adds the ho
       <a href="https://github.com/rajitsaha/100xprism/releases/latest">Releases</a>
       <a href="factory/">Factory</a>
       <a href="ledger/">prism-ledger</a>
+      <a href="ledger/connect/">Connect to a portal</a>
     </div>
   </div>
 </footer>
