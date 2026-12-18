@@ -7,6 +7,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 
 ## [Unreleased]
 
+### Documentation
+
+- The README is now a short guide to prerequisites, install, update, uninstall, and troubleshooting, including blocked npm install scripts and `update` skipping in a non-interactive shell. The full feature tour moved to `docs/FEATURES.md` and the showcase to `docs/BUILT-WITH.md`. README links are absolute, so they work on npm.
+
 ## [3.6.0] - 2026-12-17
 
 ### Added
