@@ -36,6 +36,17 @@ cd your-project && 100xprism init                 # once per repo: pick your too
 
 Restart your AI tool, then run `/gate` (quality gate) or `/commit` (gate, stage, conventional commit). `100xprism …` commands run in the terminal; `/…` commands run inside the AI tool. In Codex use `$gate`, in Pi `/skill:gate`, in Cursor ask for "the gate workflow".
 
+## Add Factory and usage history (optional)
+
+[100xPrism Factory](https://github.com/rajitsaha/100xprism-factory) turns an approved plan into a verified release. [prism-ledger](https://github.com/rajitsaha/100xprism-factory/tree/main/prism-ledger) keeps AI spend and token history across tools. One command sets up both, and 100xPrism too:
+
+```bash
+uv tool install 100xprism-factory          # or: npm install -g 100xprism-factory
+100xprism-factory install                  # installs or updates all three tools, and starts collecting usage
+```
+
+After Factory 0.5.0, `install` asks where usage history should live: on this machine only (`--local`), or in a central portal shared by your machines or team (`--portal https://<portal>`). It collects locally first and uploads once you sign in. Factory needs macOS or Linux and a running Docker. To send usage only, without Factory or Docker, follow [Connect machines and people to the portal](https://github.com/rajitsaha/100xprism-factory/blob/main/docs/portal-connect.md).
+
 ## Update
 
 ```bash
@@ -94,7 +105,14 @@ More: [usage guide › Troubleshooting](https://github.com/rajitsaha/100xprism/b
 | [Built with 100xPrism](https://github.com/rajitsaha/100xprism/blob/main/docs/BUILT-WITH.md) | Products built with it, and what changed |
 | [Changelog](https://github.com/rajitsaha/100xprism/blob/main/CHANGELOG.md) · [Security](https://github.com/rajitsaha/100xprism/blob/main/SECURITY.md) · [Contributing](https://github.com/rajitsaha/100xprism/blob/main/AGENTS.md) | |
 
-Long-term token history and a shared dashboard: [prism-ledger](https://github.com/rajitsaha/100xprism-factory/tree/main/prism-ledger). Plan-to-release automation: [100xPrism Factory](https://github.com/rajitsaha/100xprism-factory).
+**Companion tools**
+
+| Doc | What it covers |
+|---|---|
+| [100xPrism Factory](https://github.com/rajitsaha/100xprism-factory) | Plan-to-release automation, and the one-stop installer |
+| [prism-ledger](https://github.com/rajitsaha/100xprism-factory/tree/main/prism-ledger) | Long-term usage history and the combined dashboard |
+| [Connect machines and people](https://github.com/rajitsaha/100xprism-factory/blob/main/docs/portal-connect.md) | One portal for several machines or a team |
+| [Website](https://rajitsaha.github.io/100xprism/) | All three tools in one place |
 
 <div align="center">
 

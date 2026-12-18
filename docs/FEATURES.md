@@ -193,9 +193,10 @@ you connect an outcome source. It never invents a value score.
 - **Long-term history (opt-in).** The local store lives on one machine. To keep it across
   reinstalls and laptops, [prism-ledger](https://github.com/rajitsaha/100xprism-factory/tree/main/prism-ledger)
   copies it, together with 100xprism-factory's usage, into a Postgres database you own
-  (Supabase or Neon) every hour, with an audit trail and a combined dashboard. Set it up once
-  from your home folder: `npm install -g 100xprism-factory@latest && 100xprism-factory install --database sqlite`
-  installs the latest 100xprism and prism-ledger. Then run `prism-ledger collect` to set up the database.
+  (Supabase or Neon) or a [central portal](https://github.com/rajitsaha/100xprism-factory/blob/main/docs/portal-connect.md)
+  shared by your machines or team, every hour, with an audit trail and a combined dashboard.
+  Set it up once from your home folder: `npm install -g 100xprism-factory@latest && 100xprism-factory install`
+  installs the latest 100xprism and prism-ledger. After Factory 0.5.0 it also asks where history should live.
 
 Budgets, GitHub insights, content search and every flag:
 [Usage guide › Monitoring token usage](USAGE.md#monitoring-token-usage).
