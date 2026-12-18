@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>prism-ledger design — 100xPrism documentation</title>
+<meta name="description" content="Sources, background jobs, scanner, dashboard, data model, and why the numbers stay exact." />
+<link rel="canonical" href="https://rajitsaha.github.io/100xprism/ledger/design/" />
+<!-- Generated from https://github.com/rajitsaha/100xprism-factory/blob/main/prism-ledger/docs/DESIGN.md; edit that file, not this one. -->
+<style>
+    /* ============================================================
+       100xPrism docs — white base, green + blue tints, glass finish
+       ============================================================ */
+    :root{
+      --white:#ffffff;
+      --ink:#0b1220;
+      --ink-2:#1e293b;
+      --muted:#5b6b80;
+      --faint:#8496aa;
+
+      --green:#059669;
+      --green-lt:#10b981;
+      --green-glow:#34d399;
+      --blue:#0284c7;
+      --blue-lt:#38bdf8;
+      --blue-deep:#0369a1;
+
+      --amber:#b45309;
+      --amber-lt:#f59e0b;
+      --rose:#be123c;
+      --rose-lt:#fb7185;
+
+      --glass:rgba(255,255,255,.55);
+      --glass-strong:rgba(255,255,255,.74);
+      --glass-brd:rgba(255,255,255,.85);
+      --hair:rgba(15,40,70,.09);
+      --hair-2:rgba(15,40,70,.055);
+
+      --shadow-sm:0 1px 2px rgba(9,30,60,.05), 0 4px 14px rgba(9,30,60,.045);
+      --shadow:0 2px 4px rgba(9,30,60,.045), 0 10px 34px rgba(9,30,60,.075);
+      --shadow-lg:0 4px 8px rgba(9,30,60,.05), 0 24px 64px rgba(9,30,60,.11);
+
+      --r-sm:10px; --r:16px; --r-lg:22px; --r-xl:28px;
+
+      --mono:ui-monospace,"SF Mono",SFMono-Regular,"JetBrains Mono",Menlo,Consolas,monospace;
+      --sans:-apple-system,BlinkMacSystemFont,"Inter","Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+
+      --nav-h:60px;
+    }
+
+    *{box-sizing:border-box}
+    html{scroll-behavior:smooth; scroll-padding-top:calc(var(--nav-h) + 18px); overflow-x:clip;}
+    body{
+      margin:0; font-family:var(--sans); color:var(--ink);
+      background:var(--white);
+      -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility;
+      line-height:1.62; font-size:16.5px;
+      overflow-x:clip; max-width:100vw;
+    }
+
+    /* ---- ambient green/blue mesh on white ---- */
+    .mesh{position:fixed; inset:0; z-index:-2; pointer-events:none; background:var(--white);}
+    .mesh::before,.mesh::after{content:""; position:absolute; inset:-30%; }
+    .mesh::before{
+      background:
+        radial-gradient(48rem 34rem at 12% 4%,  rgba(16,185,129,.13), transparent 62%),
+        radial-gradient(44rem 32rem at 88% 12%, rgba(56,189,248,.14), transparent 62%),
+        radial-gradient(52rem 40rem at 50% 52%, rgba(45,212,191,.075), transparent 66%),
+        radial-gradient(40rem 34rem at 8% 88%,  rgba(56,189,248,.10), transparent 64%),
+        radial-gradient(40rem 30rem at 92% 82%, rgba(16,185,129,.10), transparent 64%);
+      animation:drift 34s ease-in-out infinite alternate;
+    }
+    .mesh::after{
+      background:radial-gradient(60rem 44rem at 68% 30%, rgba(2,132,199,.05), transparent 60%);
+      animation:drift 46s ease-in-out infinite alternate-reverse;
+    }
+    @keyframes drift{ from{transform:translate3d(-1.5%,-1%,0) scale(1)} to{transform:translate3d(2%,1.5%,0) scale(1.06)} }
+
+    .grain{
+      position:fixed; inset:0; z-index:-1; pointer-events:none; opacity:.5;
+      background-image:linear-gradient(rgba(15,40,70,.028) 1px, transparent 1px),
+                       linear-gradient(90deg, rgba(15,40,70,.028) 1px, transparent 1px);
+      background-size:56px 56px;
+      -webkit-mask-image:radial-gradient(ellipse 100% 62% at 50% 32%, #000 20%, transparent 78%);
+              mask-image:radial-gradient(ellipse 100% 62% at 50% 32%, #000 20%, transparent 78%);
+    }
+
+    /* ---- layout ---- */
+    .wrap{max-width:1180px; margin:0 auto; padding:0 26px;}
+    /* grid/flex children default to min-width:auto and refuse to shrink below their
+       content — which pushes wide diagrams and code past the viewport. Opt out. */
+    .hero-grid>*, .cards>*, .glass>*, figure, .svgbox, .tbl-wrap{min-width:0}
+    @media(max-width:560px){ .wrap{padding:0 16px} }
+    section{padding:72px 0 8px; scroll-margin-top:calc(var(--nav-h) + 18px);}
+    section:last-of-type{padding-bottom:40px}
+
+    h1,h2,h3,h4{line-height:1.18; letter-spacing:-.021em; margin:0;}
+    h1{font-size:clamp(2.3rem,5.4vw,3.85rem); font-weight:800; letter-spacing:-.036em;}
+    h2{font-size:clamp(1.62rem,3vw,2.2rem); font-weight:760; letter-spacing:-.028em;}
+    h3{font-size:1.09rem; font-weight:700;}
+    p{margin:.85em 0}
+    a{color:var(--blue); text-decoration:none}
+    a:hover{text-decoration:underline}
+
+    .grad{background:linear-gradient(104deg,var(--green) 0%, #0d9488 42%, var(--blue) 100%);
+          -webkit-background-clip:text; background-clip:text; color:transparent;}
+
+    .eyebrow{
+      display:inline-flex; align-items:center; gap:8px;
+      font-family:var(--mono); font-size:.685rem; font-weight:650;
+      letter-spacing:.15em; text-transform:uppercase; color:var(--green);
+      margin-bottom:14px;
+    }
+    .eyebrow::before{content:""; width:22px; height:2px; border-radius:2px;
+      background:linear-gradient(90deg,var(--green-lt),var(--blue-lt));}
+
+    .lede{font-size:1.045rem; color:var(--muted); max-width:74ch; margin:.7em 0 0;}
+    .sec-head{margin-bottom:30px}
+
+    /* ---- glass ---- */
+    .glass{
+      background:var(--glass);
+      -webkit-backdrop-filter:blur(20px) saturate(180%);
+              backdrop-filter:blur(20px) saturate(180%);
+      border:1px solid var(--glass-brd);
+      border-radius:var(--r-lg);
+      box-shadow:var(--shadow), inset 0 1px 0 rgba(255,255,255,.95);
+      position:relative; overflow:hidden;
+    }
+    .glass::after{
+      content:""; position:absolute; inset:0; border-radius:inherit; pointer-events:none;
+      background:linear-gradient(150deg, rgba(255,255,255,.55) 0%, transparent 34%, transparent 66%, rgba(255,255,255,.24) 100%);
+      opacity:.8;
+    }
+    .glass>*{position:relative; z-index:1}
+    .pad{padding:26px 28px}
+
+    /* ---- nav ---- */
+    nav.top{
+      position:sticky; top:0; z-index:60; height:var(--nav-h);
+      background:rgba(255,255,255,.7);
+      -webkit-backdrop-filter:blur(22px) saturate(180%);
+              backdrop-filter:blur(22px) saturate(180%);
+      border-bottom:1px solid var(--hair);
+    }
+    nav.top .wrap{height:100%; display:flex; align-items:center; gap:20px;}
+    .brand{display:flex; align-items:center; gap:9px; font-weight:800; letter-spacing:-.03em;
+           font-size:1.02rem; color:var(--ink); flex:0 0 auto;}
+    .brand:hover{text-decoration:none}
+    .brand .dot{width:9px;height:9px;border-radius:50%;
+      background:linear-gradient(135deg,var(--green-glow),var(--blue-lt));
+      box-shadow:0 0 0 3px rgba(16,185,129,.16);}
+    .navlinks{
+      display:flex; gap:2px; overflow-x:auto; flex:1 1 auto;
+      scrollbar-width:none; -ms-overflow-style:none; mask-image:linear-gradient(90deg,#000 92%,transparent);
+    }
+    .navlinks::-webkit-scrollbar{display:none}
+    .navlinks a{
+      font-size:.822rem; font-weight:560; color:var(--muted);
+      padding:6px 10px; border-radius:8px; white-space:nowrap; transition:.16s;
+    }
+    .navlinks a:hover{color:var(--ink); background:rgba(16,185,129,.09); text-decoration:none}
+    .navlinks a.on{color:var(--green); background:rgba(16,185,129,.115); font-weight:660}
+    @media(max-width:860px){ .navlinks a{font-size:.79rem; padding:6px 8px} }
+    .nav-cta{
+      flex:0 0 auto; font-size:.79rem; font-weight:680; padding:7px 14px; border-radius:9px;
+      background:linear-gradient(135deg,var(--green) 0%,var(--blue-deep) 100%); color:#fff;
+      box-shadow:0 2px 10px rgba(5,150,105,.28);
+    }
+    .nav-cta:hover{text-decoration:none; filter:brightness(1.07)}
+    @media(max-width:620px){ .nav-cta{display:none} }
+
+    /* ---- hero ---- */
+    header.hero{padding:64px 0 8px; position:relative;}
+    .hero-grid{display:grid; grid-template-columns:1.04fr .96fr; gap:48px; align-items:center;}
+    @media(max-width:940px){ .hero-grid{grid-template-columns:1fr; gap:34px} }
+
+    .pill{
+      display:inline-flex; align-items:center; gap:9px; padding:6px 13px 6px 8px;
+      border-radius:999px; font-size:.775rem; font-weight:600; color:var(--ink-2);
+      background:var(--glass-strong); border:1px solid var(--glass-brd);
+      -webkit-backdrop-filter:blur(14px) saturate(170%); backdrop-filter:blur(14px) saturate(170%);
+      box-shadow:var(--shadow-sm); margin-bottom:20px;
+    }
+    .pill b{
+      font-family:var(--mono); font-size:.72rem; font-weight:700; padding:2px 8px; border-radius:999px;
+      background:linear-gradient(135deg,rgba(16,185,129,.17),rgba(56,189,248,.17));
+      color:var(--green); border:1px solid rgba(16,185,129,.24);
+    }
+    .hero p.sub{font-size:1.1rem; color:var(--muted); max-width:56ch; margin-top:18px}
+
+    .cta-row{display:flex; flex-wrap:wrap; gap:11px; margin-top:26px; align-items:center}
+    .btn{
+      display:inline-flex; align-items:center; gap:8px; font-weight:680; font-size:.9rem;
+      padding:11px 19px; border-radius:12px; transition:.18s; border:1px solid transparent;
+    }
+    .btn-p{background:linear-gradient(135deg,var(--green) 0%,var(--blue-deep) 100%); color:#fff;
+           box-shadow:0 3px 16px rgba(5,150,105,.3);}
+    .btn-p:hover{text-decoration:none; transform:translateY(-1px); box-shadow:0 6px 22px rgba(5,150,105,.38)}
+    .btn-g{background:var(--glass-strong); border-color:var(--glass-brd); color:var(--ink-2);
+      -webkit-backdrop-filter:blur(14px); backdrop-filter:blur(14px); box-shadow:var(--shadow-sm);}
+    .btn-g:hover{text-decoration:none; transform:translateY(-1px); box-shadow:var(--shadow)}
+
+    /* ---- code ---- */
+    code{font-family:var(--mono); font-size:.855em; background:rgba(2,132,199,.075);
+      color:var(--blue-deep); padding:.14em .42em; border-radius:5px;
+      border:1px solid rgba(2,132,199,.11);
+      overflow-wrap:anywhere; word-break:break-word;}
+    pre{
+      margin:16px 0; padding:16px 18px; overflow-x:auto; border-radius:var(--r);
+      background:rgba(248,252,255,.72); border:1px solid var(--hair);
+      -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px);
+      box-shadow:inset 0 1px 0 rgba(255,255,255,.9);
+      font-family:var(--mono); font-size:.828rem; line-height:1.72; color:var(--ink-2);
+    }
+    pre code{background:none; border:none; padding:0; color:inherit; white-space:pre;}
+    .c-cmt{color:var(--faint)}
+    .c-fn{color:var(--green); font-weight:600}
+    .c-str{color:var(--blue-deep)}
+
+    /* ---- tables ---- */
+    .tbl-wrap{overflow-x:auto; border-radius:var(--r); border:1px solid var(--hair);
+      background:rgba(255,255,255,.5); -webkit-backdrop-filter:blur(14px); backdrop-filter:blur(14px);
+      box-shadow:var(--shadow-sm); margin:18px 0;}
+    table{width:100%; border-collapse:collapse; font-size:.885rem; min-width:520px;}
+    th{
+      text-align:left; font-weight:680; font-size:.712rem; letter-spacing:.09em; text-transform:uppercase;
+      color:var(--muted); padding:12px 16px; border-bottom:1px solid var(--hair);
+      background:rgba(240,250,252,.6); white-space:nowrap;
+    }
+    td{padding:11px 16px; border-bottom:1px solid var(--hair-2); vertical-align:top; color:var(--ink-2);}
+    tr:last-child td{border-bottom:none}
+    tbody tr{transition:background .15s}
+    tbody tr:hover{background:rgba(16,185,129,.045)}
+    td code{white-space:nowrap}
+    .num{text-align:right; font-family:var(--mono); font-variant-numeric:tabular-nums;}
+
+    /* ---- status chips ---- */
+    .st{display:inline-flex; align-items:center; gap:5px; font-size:.755rem; font-weight:680;
+        padding:3px 9px; border-radius:999px; white-space:nowrap; font-family:var(--sans);}
+    .st-y{background:rgba(16,185,129,.13); color:var(--green); border:1px solid rgba(16,185,129,.24)}
+    .st-p{background:rgba(245,158,11,.15); color:var(--amber); border:1px solid rgba(245,158,11,.28)}
+    .st-n{background:rgba(190,18,60,.10); color:var(--rose); border:1px solid rgba(190,18,60,.2)}
+    .st-i{background:rgba(2,132,199,.11); color:var(--blue-deep); border:1px solid rgba(2,132,199,.2)}
+    tr.drift{background:repeating-linear-gradient(135deg,rgba(190,18,60,.04) 0 9px,transparent 9px 18px)}
+    tr.drift:hover{background:repeating-linear-gradient(135deg,rgba(190,18,60,.075) 0 9px,transparent 9px 18px)}
+    tr.drift td:first-child{box-shadow:inset 3px 0 0 var(--rose-lt)}
+
+    /* ---- cards ---- */
+    .cards{display:grid; gap:16px; margin-top:22px}
+    .g2{grid-template-columns:repeat(2,1fr)}
+    .g3{grid-template-columns:repeat(3,1fr)}
+    .g4{grid-template-columns:repeat(4,1fr)}
+    @media(max-width:900px){ .g3,.g4{grid-template-columns:repeat(2,1fr)} }
+    @media(max-width:620px){ .g2,.g3,.g4{grid-template-columns:1fr} }
+    .card{padding:20px 22px}
+    .card h3{margin-bottom:7px; display:flex; align-items:center; gap:8px}
+    .card p{margin:0; font-size:.878rem; color:var(--muted); line-height:1.62}
+    .card .big{font-family:var(--mono); font-size:1.72rem; font-weight:750; letter-spacing:-.03em;
+      background:linear-gradient(120deg,var(--green),var(--blue)); -webkit-background-clip:text;
+      background-clip:text; color:transparent; display:block; margin-bottom:2px;}
+
+    .note{
+      border-radius:var(--r); padding:15px 18px; margin:18px 0; font-size:.888rem;
+      background:rgba(255,255,255,.56); border:1px solid var(--glass-brd);
+      -webkit-backdrop-filter:blur(16px) saturate(170%); backdrop-filter:blur(16px) saturate(170%);
+      box-shadow:var(--shadow-sm); color:var(--ink-2);
+    }
+    .note strong{color:var(--ink)}
+    .note.warn{border-left:3px solid var(--amber-lt); background:rgba(255,251,240,.66)}
+    .note.bad{border-left:3px solid var(--rose-lt);  background:rgba(255,245,247,.66)}
+    .note.good{border-left:3px solid var(--green-lt); background:rgba(240,253,248,.66)}
+    .note p:first-child{margin-top:0} .note p:last-child{margin-bottom:0}
+
+    /* ---- figure / diagram ---- */
+    figure{margin:26px 0; padding:24px; border-radius:var(--r-lg);
+      background:var(--glass); border:1px solid var(--glass-brd);
+      -webkit-backdrop-filter:blur(20px) saturate(180%); backdrop-filter:blur(20px) saturate(180%);
+      box-shadow:var(--shadow), inset 0 1px 0 rgba(255,255,255,.95);}
+    /* keep diagram text legible: never upscale past natural size, scroll instead of shrinking */
+    .svgbox{overflow-x:auto; overflow-y:hidden; -webkit-overflow-scrolling:touch;}
+    .svgbox::-webkit-scrollbar{height:6px}
+    .svgbox::-webkit-scrollbar-thumb{background:rgba(15,40,70,.16); border-radius:99px}
+    figure svg{display:block; width:100%; height:auto; margin:0 auto;}
+    figure.wide svg{max-width:900px; min-width:660px;}
+    figure.narrow svg{max-width:470px; min-width:400px;}
+    figcaption{margin-top:14px; font-size:.808rem; color:var(--muted); text-align:center;
+      font-family:var(--mono); letter-spacing:.005em;}
+    @media(max-width:560px){ figure{padding:16px} figcaption{font-size:.76rem} }
+
+    /* ---- module chips ---- */
+    .chips{display:flex; flex-wrap:wrap; gap:6px; margin-top:9px}
+    .chip{font-family:var(--mono); font-size:.756rem; padding:3.5px 9px; border-radius:7px;
+      background:rgba(255,255,255,.66); border:1px solid var(--hair); color:var(--ink-2);
+      transition:.15s; box-shadow:0 1px 2px rgba(9,30,60,.03);}
+    .chip:hover{border-color:rgba(16,185,129,.4); background:rgba(16,185,129,.09); color:var(--green);
+      transform:translateY(-1px);}
+
+    /* ---- footer ---- */
+    footer{margin-top:60px; padding:38px 0 44px; border-top:1px solid var(--hair);
+      background:rgba(255,255,255,.5); -webkit-backdrop-filter:blur(16px); backdrop-filter:blur(16px);}
+    footer .wrap{display:flex; justify-content:space-between; gap:22px; flex-wrap:wrap; align-items:center}
+    footer p{margin:0; font-size:.858rem; color:var(--muted)}
+    .flinks{display:flex; gap:16px; flex-wrap:wrap; font-size:.858rem}
+
+    /* ---- scroll reveal ---- */
+    .rv{opacity:0; transform:translateY(16px); transition:opacity .62s cubic-bezier(.22,.9,.3,1), transform .62s cubic-bezier(.22,.9,.3,1);}
+    .rv.in{opacity:1; transform:none}
+
+    /* ============ diagram animation keyframes ============ */
+    .anim path.flow{stroke-dasharray:5 7; animation:dash 1.9s linear infinite; }
+    @keyframes dash{ to{ stroke-dashoffset:-24 } }
+
+    .anim .pkt{opacity:0}
+    .lit .pkt{animation:pkt 3.1s cubic-bezier(.5,.05,.5,.95) infinite}
+    @keyframes pkt{ 0%{opacity:0} 6%{opacity:1} 88%{opacity:1} 100%{opacity:0} }
+
+    .lit .ring{animation:ring 2.35s ease-out infinite}
+    @keyframes ring{ 0%{r:22; opacity:.75; stroke-width:2.4} 100%{r:44; opacity:0; stroke-width:.4} }
+
+    .lit .tick{animation:tick .5s ease-out both}
+    @keyframes tick{ from{stroke-dashoffset:26; opacity:0} to{stroke-dashoffset:0; opacity:1} }
+
+    .lit .fail{animation:fail 3.1s ease-in-out infinite}
+    @keyframes fail{ 0%,58%{opacity:0} 66%,84%{opacity:1} 100%{opacity:0} }
+
+    .bar-fill{transform-box:fill-box; transform-origin:left center; transform:scaleX(0);
+              transition:transform 1.5s cubic-bezier(.22,.9,.3,1)}
+    .lit .bar-fill{transform:scaleX(1)}
+
+    .peel{opacity:.62}
+    .lit .peel{animation:peel 5.4s ease-in-out infinite}
+    @keyframes peel{ 0%,42%{opacity:.72; transform:translateX(0)} 74%,100%{opacity:.34; transform:translateX(11px)} }
+
+    .cnt{font-family:var(--mono); font-variant-numeric:tabular-nums}
+
+    @media (prefers-reduced-motion: reduce){
+      html{scroll-behavior:auto}
+      .mesh::before,.mesh::after{animation:none}
+      .anim path.flow{animation:none; stroke-dasharray:none}
+      .lit .pkt,.lit .ring,.lit .fail,.lit .peel,.lit .tick{animation:none}
+      .pkt{opacity:1} .ring{opacity:0} .fail{opacity:.85} .peel{opacity:.62}
+      .rv{opacity:1; transform:none; transition:none}
+      .bar-fill{transition:none; transform:scaleX(1)}
+    }
+  </style>
+<style>
+.doc{max-width:860px;margin:0 auto;padding:120px 22px 80px;position:relative;z-index:2}
+.doc h1{font-size:2.2rem;margin:0 0 .4em}.doc h2{margin-top:2em}.doc h3{margin-top:1.6em}
+.doc table{border-collapse:collapse;width:100%;display:block;overflow-x:auto;font-size:.9rem;margin:1em 0}
+.doc th,.doc td{border:1px solid var(--line,#ddd);padding:6px 10px;text-align:left;vertical-align:top}
+.doc pre{overflow-x:auto}.doc img{max-width:100%}
+.doc p,.doc li{line-height:1.65}
+.doc figure.viz{margin:1.6em 0;padding:0}.doc figure.viz img{display:block;width:100%;border:1px solid #d8dde6;border-radius:14px;background:#fff}
+.doc figure.viz figcaption{font-size:.85rem;color:#5b6475;margin-top:.5em}
+.doc .crumb{font-size:.9rem;margin-bottom:1.2em}
+.doc td code{white-space:normal;overflow-wrap:anywhere}
+</style>
+</head><body>
+<div class="mesh"></div><div class="grain"></div>
+<nav class="top"><div class="wrap">
+<a class="brand" href="../../"><span class="dot"></span>100xPrism</a>
+<div class="navlinks"><a href="../../">100xPrism</a><a href="../../factory/">Factory</a><a href="../../ledger/" class="on">prism-ledger</a></div>
+<a class="nav-cta" href="https://github.com/rajitsaha/100xprism-factory">GitHub ↗</a>
+</div></nav>
+<main class="doc">
+<p class="crumb"><a href="../../ledger/">← prism-ledger</a></p>
+<h1 id="prism-ledger-design">prism-ledger design</h1>
+<p>How prism-ledger reads, shows, and keeps AI usage. Install, update, and troubleshooting are in the <a href="../../ledger/">README</a>.</p>
+<h2 id="sources">Sources</h2>
+<table>
+<thead>
+<tr>
+<th>Source</th>
+<th>Where it is read from</th>
+<th>Override</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Factory</td>
+<td>The database Factory is configured to use: <code>~/.local/state/100xprism-factory/factory.sqlite3</code>, or its Postgres when <code>backend.json</code> there says so (managed Docker Postgres, or <code>FACTORY_DATABASE_URL</code>)</td>
+<td><code>FACTORY_SQLITE_PATH</code>, <code>PRISM_LEDGER_FACTORY_DATABASE_URL</code></td>
+</tr>
+<tr>
+<td>Session tokens</td>
+<td>prism-ledger's scanner database, <code>~/.local/share/prism-ledger/scanner/tokens.sqlite3</code>. Before the scanner's first run: 100xprism's <code>~/.100xprism/token-economics/current/token-economics.sqlite3</code></td>
+<td><code>TOKENS_SQLITE_PATH</code></td>
+</tr>
+</tbody>
+</table>
+<p>The sources are opened <strong>read-only</strong> and are never modified. When Factory uses Postgres, a SQLite file left behind by the switch is never collected. If Factory uses an external Postgres, add <code>FACTORY_DATABASE_URL=…</code> to <code>~/.config/prism-ledger/.env</code> so the hourly job can reach it; <code>collect</code> stops with that hint rather than read the wrong database.</p>
+<h2 id="background-services">Background services</h2>
+<p><code>prism-ledger service install</code> writes and starts three per-user LaunchAgents on macOS. They are the only background jobs for scanning and the dashboard on this machine:</p>
+<table>
+<thead>
+<tr>
+<th>Job</th>
+<th>Runs</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>com.100xprism.prism-ledger.scanner</code></td>
+<td>at login, then every minute</td>
+<td><code>prism-ledger scan</code>: parses only new log bytes</td>
+</tr>
+<tr>
+<td><code>com.100xprism.prism-ledger.dashboard</code></td>
+<td>at login, kept alive</td>
+<td><code>prism-ledger dashboard --port 8766 --wait-for-port</code></td>
+</tr>
+<tr>
+<td><code>com.100xprism.prism-ledger</code></td>
+<td>at login, then hourly</td>
+<td><code>snapshot</code>, then <code>sync</code>: uploads to the portal when this machine is connected (<code>login</code>), else <code>collect</code> to Postgres when <code>PRISM_LEDGER_DATABASE_URL</code> is set; installed only when one of them is</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><code>prism-ledger service restart</code> stops <strong>only</strong> prism-ledger dashboards on the dashboard port (the service and any <code>prism-ledger dashboard</code> started by hand or by <code>100xprism-factory dashboard</code>), starts the dashboard on the installed code, and runs a scan and a collection now. A scan or collection already in progress finishes first. Other programs, including other servers, are never touched.</li>
+<li><code>install</code> does the same after rewriting the jobs, so run it (or <code>100xprism-factory install</code>, which runs it) after upgrading. It keeps the port you installed with; <code>--port</code> changes it.</li>
+<li><code>status</code> shows each job's state and whether the dashboard answers; <code>remove</code> stops and deletes all three.</li>
+<li>If another program holds the dashboard port, the service waits for the port instead of exiting.</li>
+<li>Logs: <code>~/.local/share/prism-ledger/</code> (<code>dashboard.log</code>, <code>scanner-job.log</code>, <code>collect.log</code>) and <code>~/.local/share/prism-ledger/scanner/scanner.log</code>.</li>
+<li>Elsewhere, <code>install</code> prints the cron lines and the dashboard command to run under your own service manager.</li>
+</ul>
+<h3 id="moving-from-100xprisms-scanner">Moving from 100xprism's scanner</h3>
+<p>The scanner used to run inside 100xprism (<code>com.100xprism.token-economics</code>). On its first run, <code>prism-ledger scan</code> copies 100xprism's database once, so history whose transcripts are already deleted is kept. Sessions whose logs still exist are then re-parsed with the current parsers. History whose logs are gone keeps the numbers 100xprism stored. After that, 100xprism's database is never read again.</p>
+<h2 id="scanner">Scanner</h2>
+<p><code>prism-ledger scan [--verify-history] [--enable-content-search | --disable-content-search]</code></p>
+<ul>
+<li>Reads <code>~/.claude/projects</code>, <code>~/.codex/sessions</code>, <code>~/.cursor/projects</code>, <code>~/.gemini/antigravity</code> and <code>~/.pi/agent/sessions</code> read-only, and never follows links out of them.</li>
+<li>Each run parses only bytes appended since the last committed checkpoint, and verifies retained history in bounded integrity passes (32 MiB per run); <code>--verify-history</code> checks all of it now.</li>
+<li>Claude Code usage is counted once per API response, and Codex sub-agent threads count toward their session.</li>
+<li>Content search is off unless you turn it on; <code>--disable-content-search</code> drops the index and scrubs the file.</li>
+<li>One scan at a time: a second one exits without work. Errors are logged by class only, never with log text.</li>
+</ul>
+<h2 id="pricing">Pricing</h2>
+<p><code>prism-ledger price</code> reads JSON from stdin and prints list-price estimates, from the same table the dashboard uses. Factory calls it to price usage.</p>
+<ul>
+<li><code>{"sessions": [{"tokens": {"input": …, "output": …, "cache_read": …, "cache_write": …}, "model": "…"}]}</code> returns one decimal string per session, or <code>null</code> for a model with no listed price.</li>
+<li><code>{"usage": {Codex turn counters}, "model": "…"}</code> returns the turn's token buckets and its estimate.</li>
+</ul>
+<h2 id="dashboard">Dashboard</h2>
+<p><code>prism-ledger dashboard [--port 8766] [--open] [--source auto|postgres|local]</code> serves one read-only page on <code>127.0.0.1</code> for Factory work, spend and session tokens. <code>100xprism-factory dashboard</code> with no epic opens the same page. It refreshes every minute.</p>
+<ul>
+<li><strong>Where the data comes from:</strong> with <code>auto</code> (the default) it reads the Postgres ledger when <code>PRISM_LEDGER_DATABASE_URL</code> is set, and adds this machine's live Factory and token data exactly as the next <code>collect</code> will store them, so the page is current between hourly runs without counting anything twice. Without a ledger URL it reads this machine's data only. If Postgres cannot be reached it falls back to the local data and says so on the page. <code>--source postgres</code> shows the ledger alone. Every source goes through the same code, so they show the same numbers.</li>
+<li><strong>Factory work:</strong> every epic with its tasks by state (done, failed, open, stopped) and a progress bar. <strong>Task graph</strong> opens the epic's plan as a dependency graph: each task shows the same status as Factory's live epic page (Running, Waiting, Passed, Failed, Stopped, Retired, Draft), its PR, its attempts and whether Claude Code or Codex ran it; dashed edges are prerequisites not yet met. <strong>Show as table</strong> lists the same tasks. Only task ids and dependencies leave the machine; plan text, requirements and checks do not.</li>
+<li><strong>All AI sessions:</strong> what used to be 100xprism's dashboard on port 8787: spend and tokens per day by model, cache hit rate, unpriced tokens, purpose, main vs sub-agents, models, projects, sessions, skills, context size, recommendations, and transcript search when it is enabled. Models without a listed price stay unpriced instead of being guessed.</li>
+</ul>
+<p>Four pages, each with an ⓘ beside every figure and colour that says how it is calculated:</p>
+<ul>
+<li><strong>Overview:</strong> Total spend, then its two parts, which never overlap: <strong>Factory spend</strong> (agent runs plus orchestration) and <strong>AI sessions</strong> (your own Claude Code, Codex, Cursor, Pi and Antigravity sessions). Then what needs attention (failed tasks, runs with unknown cost, unpriced models), data freshness, Factory spend per day and spend by epic.</li>
+<li><strong>Work:</strong> each epic with a progress bar and a key: done, failed, open and stopped tasks, whose columns add up to the epic's tasks. Epic pages show the full description, the task graph and spend per task.</li>
+<li><strong>Spend:</strong> Factory spend, provider-reported and estimated, orchestration, unknown-cost runs, agent runs, tokens, agent time and cost per task. <strong>Factory spend per day</strong> is stacked by worker, reviewer, orchestrator and other, with a hover breakdown and a table view. <strong>Spend by model</strong>, <strong>spend by task</strong> (sortable and searchable, with links to each GitHub issue and PR) and <strong>session usage</strong> by invocation, PR and activity.</li>
+<li><strong>AI sessions:</strong> the views listed under All AI sessions above.</li>
+</ul>
+<p><strong>Orchestration</strong> is the Claude Code or Codex session that drove Factory. Factory records the session, day and epic whenever a session runs a command that changes Factory's state; <code>100xprism-factory usage orchestration</code> fills in earlier days from the transcripts. On those days the session's usage is priced at API list prices, split between epics by their share of its commands, and shown as each epic's Orchestration. It is taken out of AI sessions, so nothing is counted twice.</p>
+<p>Every page filters by 7, 30 or 90 days or all time, and by repository, in light and dark themes.</p>
+<h2 id="commands">Commands</h2>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>sources</code></td>
+<td>Shows which Factory database and token file are read, and the host name</td>
+</tr>
+<tr>
+<td><code>scan</code></td>
+<td>Scans AI tool logs into the scanner database (see Scanner)</td>
+</tr>
+<tr>
+<td><code>collect</code></td>
+<td>Copies new and changed rows to Postgres (batched; about 5 s for 900 rows over the network)</td>
+</tr>
+<tr>
+<td><code>migrate [--admin-email E] [--portal-password-stdin]</code></td>
+<td>Creates or upgrades schema <code>ledger</code>, including the portal's roles and row-level security (see Hosted portal)</td>
+</tr>
+<tr>
+<td><code>login --portal URL [--device-code]</code></td>
+<td>Connects this machine to the hosted portal with an upload-only token, approved in the browser</td>
+</tr>
+<tr>
+<td><code>push</code></td>
+<td>Uploads this machine's new and changed rows to the portal</td>
+</tr>
+<tr>
+<td><code>sync</code></td>
+<td><code>push</code> when connected to a portal, else <code>collect</code> (what the hourly job runs)</td>
+</tr>
+<tr>
+<td><code>logout</code></td>
+<td>Forgets this machine's portal token (revoke it on the portal's Machines page too)</td>
+</tr>
+<tr>
+<td><code>portal [--port 8800]</code></td>
+<td>Runs the hosted portal locally (needs <code>prism-ledger[portal]</code>)</td>
+</tr>
+<tr>
+<td><code>service install\|restart\|status\|remove</code></td>
+<td>Manages the background jobs (see Background services)</td>
+</tr>
+<tr>
+<td><code>price</code></td>
+<td>Prices token usage read as JSON from stdin (see Pricing)</td>
+</tr>
+<tr>
+<td><code>snapshot [--keep 60] [--force]</code></td>
+<td>Saves a daily copy of both SQLite files</td>
+</tr>
+<tr>
+<td><code>report [--limit 20]</code></td>
+<td>Prints spend per task</td>
+</tr>
+<tr>
+<td><code>dashboard [--port 8766] [--wait-for-port]</code></td>
+<td>Serves the interactive dashboard</td>
+</tr>
+</tbody>
+</table>
+<h2 id="hosted-portal">Hosted portal</h2>
+<p>The portal is the same dashboard as a shared site: members sign in with Google or email and password, each
+member's machines upload with <code>prism-ledger login</code> and <code>push</code>, and Postgres row-level security shows each member
+only their own data. Admins approve members and, after two-factor sign-in, can view everyone; each such view is
+recorded and shown to the member on their Account page. Machines never hold a database password: their token can
+only upload. Only spend, tokens, task status and dependencies are uploaded; prompts, transcripts, plan text and
+file paths stay on the machine.</p>
+<p>Connecting machines and inviting people: <a href="../../ledger/connect/">docs/portal-connect.md</a>.
+Deploying it (Supabase Free + Vercel Hobby): <a href="../../ledger/deploy/">docs/portal-deploy.md</a>. Design and
+security model: <a href="https://github.com/rajitsaha/100xprism-factory/blob/main/docs/hosted-portal-prd.md">docs/hosted-portal-prd.md</a>.</p>
+<h2 id="data-model-schema-ledger">Data model (schema <code>ledger</code>)</h2>
+<ul>
+<li><code>raw_rows</code>: the latest copy of every source row as JSONB, keyed by <code>(source, host, lineage, tbl, pk)</code>. Changes to the source tools' schemas never break collection.</li>
+<li><code>raw_history</code>: an append-only audit trail. It gets a row whenever a source row first appears or changes.</li>
+<li><code>session_usage</code>: Session tokens by day and model, taken from the scanner's session summaries.</li>
+<li><code>runs</code>: one row per collection, with its status and row counts.</li>
+<li>Views:</li>
+<li><code>factory_usage</code>: each invocation with repo, epic, task, issue, tokens and cost.</li>
+<li><code>spend_by_task</code>, <code>spend_by_day</code>, <code>factory_infra_costs</code>, <code>session_tokens_by_day</code>.</li>
+</ul>
+<p>When <code>cost_source = 'unknown'</code>, <code>cost_usd</code> is <strong>NULL, never 0</strong>, and is counted in <code>unknown_cost_invocations</code>.</p>
+<h3 id="why-the-numbers-stay-exact">Why the numbers stay exact</h3>
+<ul>
+<li><strong>Idempotent and incremental.</strong> Each run is one transaction. Unchanged rows only update <code>last_seen</code>; new and changed rows are upserted and appended to <code>raw_history</code>. A failed run commits nothing, and the next run re-sends it. One collection per host runs at a time (Postgres advisory lock), and runs that died are marked <code>interrupted</code>.</li>
+<li><strong>One history per Factory database (<code>lineage</code>).</strong> Factory's integer ids restart in a rebuilt database. A snapshot continues the stored lineage whose rows agree with it on every shared row's birth fields (<code>created_at</code>, <code>started_at</code>, <code>first_at</code>, and a task's epic and id). A backend move that keeps ids, such as SQLite to Postgres, continues the same lineage. A rebuilt database starts a new one, so old invocations keep their own repos and tasks. Views and the dashboard join only within a lineage.</li>
+<li><strong>Each invocation counted once.</strong> Invocation ids are random and unique, so a copy in another lineage or on another host is the same invocation. <code>factory_usage</code> and the dashboard count its newest copy.</li>
+<li><strong>Never rolled back.</strong> A stale copy (an old file or a restored backup) cannot replace a newer row: <code>usage.updated_at</code>, the usage field rank, <code>epics.updated_at</code> and <code>tasks.state_changed_at</code> only move forward. Skipped rows are reported as <code>rows_stale</code>.</li>
+<li><strong>Token sessions stay current.</strong> A session still present in token economics replaces its day × model rows, so re-attributed tokens are not counted twice. Sessions that disappear from the source are kept.</li>
+<li><strong>Stable host name.</strong> The first <code>collect</code> saves this machine's name to <code>~/.config/prism-ledger/host</code>, so renaming the machine does not file its history twice. <code>PRISM_LEDGER_HOST</code> overrides it. Two machines of one person need different names, or their data mixes (<a href="../../ledger/connect/#connect-a-machine">how to set one</a>).</li>
+</ul>
+<p>Rows are kept per host, so several machines can write to the same database. A ledger created by an earlier release is upgraded in place by <code>prism-ledger migrate</code> (<code>collect</code> never changes the schema and stops until it is current): existing rows become the first lineage. Upgrade prism-ledger on every machine that writes to the ledger; an older <code>collect</code> stops with an <code>ON CONFLICT</code> error against the migrated schema instead of writing duplicates.</p>
+<h2 id="when-a-collection-fails">When a collection fails</h2>
+<p><code>collect</code> retries connection failures three times (after 5 s, 30 s and 2 min) with a 15 s connect
+timeout, and prints the pooler hint when the host is unreachable. Each run is one transaction of
+idempotent upserts, so nothing is lost: the next hourly run re-sends whatever a failed run did not
+commit. Failed runs are recorded in <code>ledger.runs</code> with <code>status = 'failed'</code>, and the job logs to
+<code>~/.local/share/prism-ledger/collect.log</code>.</p>
+<h2 id="local-snapshots">Local snapshots</h2>
+<p><code>prism-ledger snapshot</code> writes consistent copies of both SQLite files to <code>~/.local/share/prism-ledger/backups/</code>, at most once per UTC day (<code>--force</code> overrides). It keeps the latest 60 for each source (<code>--keep</code>), which is about two months.</p>
+<h2 id="tests">Tests</h2>
+<pre class="highlight"><code class="language-sh">uv run pytest    # starts a throwaway postgres:16 in Docker, or set PRISM_LEDGER_TEST_URL</code></pre>
+</main>
+</body></html>

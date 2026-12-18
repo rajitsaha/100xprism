@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 300" font-family="Inter, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" role="img" aria-labelledby="t d">
   <title id="t">One-time setup</title>
-  <desc id="d">Five steps run once from the home folder: install the npm package, run install with SQLite which also installs 100xprism and prism-ledger, add ~/.local/bin to PATH, run prism-ledger collect, and open the dashboard.</desc>
+  <desc id="d">Five steps run once from the home folder: install the npm package, run install which also installs 100xprism and prism-ledger, add ~/.local/bin to PATH, choose whether history stays local or also goes to a portal, and open the dashboard.</desc>
   <defs>
     <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#5b6475"/></marker>
     <filter id="s" x="-5%" y="-5%" width="110%" height="125%"><feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#1d2330" flood-opacity=".08"/></filter>
@@ -25,7 +25,7 @@
     <circle cx="278" cy="128" r="14" fill="#7a3fc4"/><text x="273" y="133" fill="#fff" font-weight="700">2</text>
     <text x="302" y="133" fill="#1d2330" font-weight="700" font-size="15">Install all</text>
     <text x="268" y="168" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#1d2330">100xprism-factory</text>
-    <text x="268" y="186" font-family="ui-monospace, Menlo, monospace" font-size="10.5" fill="#1d2330">install --database sqlite</text>
+    <text x="268" y="186" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#1d2330">install</text>
     <text x="268" y="214">+ latest 100xprism</text>
     <text x="268" y="232">+ latest prism-ledger</text>
 
@@ -36,10 +36,10 @@
     <text x="480" y="222">add to ~/.zshrc</text>
 
     <circle cx="702" cy="128" r="14" fill="#2e8b57"/><text x="697" y="133" fill="#fff" font-weight="700">4</text>
-    <text x="726" y="133" fill="#1d2330" font-weight="700" font-size="15">Database</text>
-    <text x="692" y="168" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#1d2330">prism-ledger collect</text>
-    <text x="692" y="204">creates schema ledger</text>
-    <text x="692" y="222">safe to repeat</text>
+    <text x="726" y="133" fill="#1d2330" font-weight="700" font-size="15">History</text>
+    <text x="692" y="168" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#1d2330">--local | --portal</text>
+    <text x="692" y="204">step 2 asks (after 0.5.0)</text>
+    <text x="692" y="222">portal: sign in to upload</text>
 
     <circle cx="914" cy="128" r="14" fill="#c46a00"/><text x="909" y="133" fill="#fff" font-weight="700">5</text>
     <text x="938" y="133" fill="#1d2330" font-weight="700" font-size="15">Dashboard</text>
@@ -50,5 +50,5 @@
   <g stroke="#5b6475" stroke-width="2" marker-end="url(#a)">
     <path d="M228 175H248"/><path d="M440 175H460"/><path d="M652 175H672"/><path d="M864 175H884"/>
   </g>
-  <text x="40" y="282" font-size="12" fill="#5b6475">Supabase instead of local data: set PRISM_LEDGER_DATABASE_URL in ~/.config/prism-ledger/.env before step 4.</text>
+  <text x="40" y="282" font-size="12" fill="#5b6475">Your own Supabase instead: set PRISM_LEDGER_DATABASE_URL in ~/.config/prism-ledger/.env, then run prism-ledger migrate.</text>
 </svg>
