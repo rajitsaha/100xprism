@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Factory configuration — 100xPrism documentation</title>
+<meta name="description" content="Session providers, pair-loop, usage recording, Postgres and Supabase." />
+<link rel="canonical" href="https://rajitsaha.github.io/100xprism/factory/configuration/" />
+<!-- Generated from https://github.com/rajitsaha/100xprism-factory/blob/main/docs/CONFIGURATION.md; edit that file, not this one. -->
+<style>
+    /* ============================================================
+       100xPrism docs — white base, green + blue tints, glass finish
+       ============================================================ */
+    :root{
+      --white:#ffffff;
+      --ink:#0b1220;
+      --ink-2:#1e293b;
+      --muted:#5b6b80;
+      --faint:#8496aa;
+
+      --green:#059669;
+      --green-lt:#10b981;
+      --green-glow:#34d399;
+      --blue:#0284c7;
+      --blue-lt:#38bdf8;
+      --blue-deep:#0369a1;
+
+      --amber:#b45309;
+      --amber-lt:#f59e0b;
+      --rose:#be123c;
+      --rose-lt:#fb7185;
+
+      --glass:rgba(255,255,255,.55);
+      --glass-strong:rgba(255,255,255,.74);
+      --glass-brd:rgba(255,255,255,.85);
+      --hair:rgba(15,40,70,.09);
+      --hair-2:rgba(15,40,70,.055);
+
+      --shadow-sm:0 1px 2px rgba(9,30,60,.05), 0 4px 14px rgba(9,30,60,.045);
+      --shadow:0 2px 4px rgba(9,30,60,.045), 0 10px 34px rgba(9,30,60,.075);
+      --shadow-lg:0 4px 8px rgba(9,30,60,.05), 0 24px 64px rgba(9,30,60,.11);
+
+      --r-sm:10px; --r:16px; --r-lg:22px; --r-xl:28px;
+
+      --mono:ui-monospace,"SF Mono",SFMono-Regular,"JetBrains Mono",Menlo,Consolas,monospace;
+      --sans:-apple-system,BlinkMacSystemFont,"Inter","Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+
+      --nav-h:60px;
+    }
+
+    *{box-sizing:border-box}
+    html{scroll-behavior:smooth; scroll-padding-top:calc(var(--nav-h) + 18px); overflow-x:clip;}
+    body{
+      margin:0; font-family:var(--sans); color:var(--ink);
+      background:var(--white);
+      -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility;
+      line-height:1.62; font-size:16.5px;
+      overflow-x:clip; max-width:100vw;
+    }
+
+    /* ---- ambient green/blue mesh on white ---- */
+    .mesh{position:fixed; inset:0; z-index:-2; pointer-events:none; background:var(--white);}
+    .mesh::before,.mesh::after{content:""; position:absolute; inset:-30%; }
+    .mesh::before{
+      background:
+        radial-gradient(48rem 34rem at 12% 4%,  rgba(16,185,129,.13), transparent 62%),
+        radial-gradient(44rem 32rem at 88% 12%, rgba(56,189,248,.14), transparent 62%),
+        radial-gradient(52rem 40rem at 50% 52%, rgba(45,212,191,.075), transparent 66%),
+        radial-gradient(40rem 34rem at 8% 88%,  rgba(56,189,248,.10), transparent 64%),
+        radial-gradient(40rem 30rem at 92% 82%, rgba(16,185,129,.10), transparent 64%);
+      animation:drift 34s ease-in-out infinite alternate;
+    }
+    .mesh::after{
+      background:radial-gradient(60rem 44rem at 68% 30%, rgba(2,132,199,.05), transparent 60%);
+      animation:drift 46s ease-in-out infinite alternate-reverse;
+    }
+    @keyframes drift{ from{transform:translate3d(-1.5%,-1%,0) scale(1)} to{transform:translate3d(2%,1.5%,0) scale(1.06)} }
+
+    .grain{
+      position:fixed; inset:0; z-index:-1; pointer-events:none; opacity:.5;
+      background-image:linear-gradient(rgba(15,40,70,.028) 1px, transparent 1px),
+                       linear-gradient(90deg, rgba(15,40,70,.028) 1px, transparent 1px);
+      background-size:56px 56px;
+      -webkit-mask-image:radial-gradient(ellipse 100% 62% at 50% 32%, #000 20%, transparent 78%);
+              mask-image:radial-gradient(ellipse 100% 62% at 50% 32%, #000 20%, transparent 78%);
+    }
+
+    /* ---- layout ---- */
+    .wrap{max-width:1180px; margin:0 auto; padding:0 26px;}
+    /* grid/flex children default to min-width:auto and refuse to shrink below their
+       content — which pushes wide diagrams and code past the viewport. Opt out. */
+    .hero-grid>*, .cards>*, .glass>*, figure, .svgbox, .tbl-wrap{min-width:0}
+    @media(max-width:560px){ .wrap{padding:0 16px} }
+    section{padding:72px 0 8px; scroll-margin-top:calc(var(--nav-h) + 18px);}
+    section:last-of-type{padding-bottom:40px}
+
+    h1,h2,h3,h4{line-height:1.18; letter-spacing:-.021em; margin:0;}
+    h1{font-size:clamp(2.3rem,5.4vw,3.85rem); font-weight:800; letter-spacing:-.036em;}
+    h2{font-size:clamp(1.62rem,3vw,2.2rem); font-weight:760; letter-spacing:-.028em;}
+    h3{font-size:1.09rem; font-weight:700;}
+    p{margin:.85em 0}
+    a{color:var(--blue); text-decoration:none}
+    a:hover{text-decoration:underline}
+
+    .grad{background:linear-gradient(104deg,var(--green) 0%, #0d9488 42%, var(--blue) 100%);
+          -webkit-background-clip:text; background-clip:text; color:transparent;}
+
+    .eyebrow{
+      display:inline-flex; align-items:center; gap:8px;
+      font-family:var(--mono); font-size:.685rem; font-weight:650;
+      letter-spacing:.15em; text-transform:uppercase; color:var(--green);
+      margin-bottom:14px;
+    }
+    .eyebrow::before{content:""; width:22px; height:2px; border-radius:2px;
+      background:linear-gradient(90deg,var(--green-lt),var(--blue-lt));}
+
+    .lede{font-size:1.045rem; color:var(--muted); max-width:74ch; margin:.7em 0 0;}
+    .sec-head{margin-bottom:30px}
+
+    /* ---- glass ---- */
+    .glass{
+      background:var(--glass);
+      -webkit-backdrop-filter:blur(20px) saturate(180%);
+              backdrop-filter:blur(20px) saturate(180%);
+      border:1px solid var(--glass-brd);
+      border-radius:var(--r-lg);
+      box-shadow:var(--shadow), inset 0 1px 0 rgba(255,255,255,.95);
+      position:relative; overflow:hidden;
+    }
+    .glass::after{
+      content:""; position:absolute; inset:0; border-radius:inherit; pointer-events:none;
+      background:linear-gradient(150deg, rgba(255,255,255,.55) 0%, transparent 34%, transparent 66%, rgba(255,255,255,.24) 100%);
+      opacity:.8;
+    }
+    .glass>*{position:relative; z-index:1}
+    .pad{padding:26px 28px}
+
+    /* ---- nav ---- */
+    nav.top{
+      position:sticky; top:0; z-index:60; height:var(--nav-h);
+      background:rgba(255,255,255,.7);
+      -webkit-backdrop-filter:blur(22px) saturate(180%);
+              backdrop-filter:blur(22px) saturate(180%);
+      border-bottom:1px solid var(--hair);
+    }
+    nav.top .wrap{height:100%; display:flex; align-items:center; gap:20px;}
+    .brand{display:flex; align-items:center; gap:9px; font-weight:800; letter-spacing:-.03em;
+           font-size:1.02rem; color:var(--ink); flex:0 0 auto;}
+    .brand:hover{text-decoration:none}
+    .brand .dot{width:9px;height:9px;border-radius:50%;
+      background:linear-gradient(135deg,var(--green-glow),var(--blue-lt));
+      box-shadow:0 0 0 3px rgba(16,185,129,.16);}
+    .navlinks{
+      display:flex; gap:2px; overflow-x:auto; flex:1 1 auto;
+      scrollbar-width:none; -ms-overflow-style:none; mask-image:linear-gradient(90deg,#000 92%,transparent);
+    }
+    .navlinks::-webkit-scrollbar{display:none}
+    .navlinks a{
+      font-size:.822rem; font-weight:560; color:var(--muted);
+      padding:6px 10px; border-radius:8px; white-space:nowrap; transition:.16s;
+    }
+    .navlinks a:hover{color:var(--ink); background:rgba(16,185,129,.09); text-decoration:none}
+    .navlinks a.on{color:var(--green); background:rgba(16,185,129,.115); font-weight:660}
+    @media(max-width:860px){ .navlinks a{font-size:.79rem; padding:6px 8px} }
+    .nav-cta{
+      flex:0 0 auto; font-size:.79rem; font-weight:680; padding:7px 14px; border-radius:9px;
+      background:linear-gradient(135deg,var(--green) 0%,var(--blue-deep) 100%); color:#fff;
+      box-shadow:0 2px 10px rgba(5,150,105,.28);
+    }
+    .nav-cta:hover{text-decoration:none; filter:brightness(1.07)}
+    @media(max-width:620px){ .nav-cta{display:none} }
+
+    /* ---- hero ---- */
+    header.hero{padding:64px 0 8px; position:relative;}
+    .hero-grid{display:grid; grid-template-columns:1.04fr .96fr; gap:48px; align-items:center;}
+    @media(max-width:940px){ .hero-grid{grid-template-columns:1fr; gap:34px} }
+
+    .pill{
+      display:inline-flex; align-items:center; gap:9px; padding:6px 13px 6px 8px;
+      border-radius:999px; font-size:.775rem; font-weight:600; color:var(--ink-2);
+      background:var(--glass-strong); border:1px solid var(--glass-brd);
+      -webkit-backdrop-filter:blur(14px) saturate(170%); backdrop-filter:blur(14px) saturate(170%);
+      box-shadow:var(--shadow-sm); margin-bottom:20px;
+    }
+    .pill b{
+      font-family:var(--mono); font-size:.72rem; font-weight:700; padding:2px 8px; border-radius:999px;
+      background:linear-gradient(135deg,rgba(16,185,129,.17),rgba(56,189,248,.17));
+      color:var(--green); border:1px solid rgba(16,185,129,.24);
+    }
+    .hero p.sub{font-size:1.1rem; color:var(--muted); max-width:56ch; margin-top:18px}
+
+    .cta-row{display:flex; flex-wrap:wrap; gap:11px; margin-top:26px; align-items:center}
+    .btn{
+      display:inline-flex; align-items:center; gap:8px; font-weight:680; font-size:.9rem;
+      padding:11px 19px; border-radius:12px; transition:.18s; border:1px solid transparent;
+    }
+    .btn-p{background:linear-gradient(135deg,var(--green) 0%,var(--blue-deep) 100%); color:#fff;
+           box-shadow:0 3px 16px rgba(5,150,105,.3);}
+    .btn-p:hover{text-decoration:none; transform:translateY(-1px); box-shadow:0 6px 22px rgba(5,150,105,.38)}
+    .btn-g{background:var(--glass-strong); border-color:var(--glass-brd); color:var(--ink-2);
+      -webkit-backdrop-filter:blur(14px); backdrop-filter:blur(14px); box-shadow:var(--shadow-sm);}
+    .btn-g:hover{text-decoration:none; transform:translateY(-1px); box-shadow:var(--shadow)}
+
+    /* ---- code ---- */
+    code{font-family:var(--mono); font-size:.855em; background:rgba(2,132,199,.075);
+      color:var(--blue-deep); padding:.14em .42em; border-radius:5px;
+      border:1px solid rgba(2,132,199,.11);
+      overflow-wrap:anywhere; word-break:break-word;}
+    pre{
+      margin:16px 0; padding:16px 18px; overflow-x:auto; border-radius:var(--r);
+      background:rgba(248,252,255,.72); border:1px solid var(--hair);
+      -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px);
+      box-shadow:inset 0 1px 0 rgba(255,255,255,.9);
+      font-family:var(--mono); font-size:.828rem; line-height:1.72; color:var(--ink-2);
+    }
+    pre code{background:none; border:none; padding:0; color:inherit; white-space:pre;}
+    .c-cmt{color:var(--faint)}
+    .c-fn{color:var(--green); font-weight:600}
+    .c-str{color:var(--blue-deep)}
+
+    /* ---- tables ---- */
+    .tbl-wrap{overflow-x:auto; border-radius:var(--r); border:1px solid var(--hair);
+      background:rgba(255,255,255,.5); -webkit-backdrop-filter:blur(14px); backdrop-filter:blur(14px);
+      box-shadow:var(--shadow-sm); margin:18px 0;}
+    table{width:100%; border-collapse:collapse; font-size:.885rem; min-width:520px;}
+    th{
+      text-align:left; font-weight:680; font-size:.712rem; letter-spacing:.09em; text-transform:uppercase;
+      color:var(--muted); padding:12px 16px; border-bottom:1px solid var(--hair);
+      background:rgba(240,250,252,.6); white-space:nowrap;
+    }
+    td{padding:11px 16px; border-bottom:1px solid var(--hair-2); vertical-align:top; color:var(--ink-2);}
+    tr:last-child td{border-bottom:none}
+    tbody tr{transition:background .15s}
+    tbody tr:hover{background:rgba(16,185,129,.045)}
+    td code{white-space:nowrap}
+    .num{text-align:right; font-family:var(--mono); font-variant-numeric:tabular-nums;}
+
+    /* ---- status chips ---- */
+    .st{display:inline-flex; align-items:center; gap:5px; font-size:.755rem; font-weight:680;
+        padding:3px 9px; border-radius:999px; white-space:nowrap; font-family:var(--sans);}
+    .st-y{background:rgba(16,185,129,.13); color:var(--green); border:1px solid rgba(16,185,129,.24)}
+    .st-p{background:rgba(245,158,11,.15); color:var(--amber); border:1px solid rgba(245,158,11,.28)}
+    .st-n{background:rgba(190,18,60,.10); color:var(--rose); border:1px solid rgba(190,18,60,.2)}
+    .st-i{background:rgba(2,132,199,.11); color:var(--blue-deep); border:1px solid rgba(2,132,199,.2)}
+    tr.drift{background:repeating-linear-gradient(135deg,rgba(190,18,60,.04) 0 9px,transparent 9px 18px)}
+    tr.drift:hover{background:repeating-linear-gradient(135deg,rgba(190,18,60,.075) 0 9px,transparent 9px 18px)}
+    tr.drift td:first-child{box-shadow:inset 3px 0 0 var(--rose-lt)}
+
+    /* ---- cards ---- */
+    .cards{display:grid; gap:16px; margin-top:22px}
+    .g2{grid-template-columns:repeat(2,1fr)}
+    .g3{grid-template-columns:repeat(3,1fr)}
+    .g4{grid-template-columns:repeat(4,1fr)}
+    @media(max-width:900px){ .g3,.g4{grid-template-columns:repeat(2,1fr)} }
+    @media(max-width:620px){ .g2,.g3,.g4{grid-template-columns:1fr} }
+    .card{padding:20px 22px}
+    .card h3{margin-bottom:7px; display:flex; align-items:center; gap:8px}
+    .card p{margin:0; font-size:.878rem; color:var(--muted); line-height:1.62}
+    .card .big{font-family:var(--mono); font-size:1.72rem; font-weight:750; letter-spacing:-.03em;
+      background:linear-gradient(120deg,var(--green),var(--blue)); -webkit-background-clip:text;
+      background-clip:text; color:transparent; display:block; margin-bottom:2px;}
+
+    .note{
+      border-radius:var(--r); padding:15px 18px; margin:18px 0; font-size:.888rem;
+      background:rgba(255,255,255,.56); border:1px solid var(--glass-brd);
+      -webkit-backdrop-filter:blur(16px) saturate(170%); backdrop-filter:blur(16px) saturate(170%);
+      box-shadow:var(--shadow-sm); color:var(--ink-2);
+    }
+    .note strong{color:var(--ink)}
+    .note.warn{border-left:3px solid var(--amber-lt); background:rgba(255,251,240,.66)}
+    .note.bad{border-left:3px solid var(--rose-lt);  background:rgba(255,245,247,.66)}
+    .note.good{border-left:3px solid var(--green-lt); background:rgba(240,253,248,.66)}
+    .note p:first-child{margin-top:0} .note p:last-child{margin-bottom:0}
+
+    /* ---- figure / diagram ---- */
+    figure{margin:26px 0; padding:24px; border-radius:var(--r-lg);
+      background:var(--glass); border:1px solid var(--glass-brd);
+      -webkit-backdrop-filter:blur(20px) saturate(180%); backdrop-filter:blur(20px) saturate(180%);
+      box-shadow:var(--shadow), inset 0 1px 0 rgba(255,255,255,.95);}
+    /* keep diagram text legible: never upscale past natural size, scroll instead of shrinking */
+    .svgbox{overflow-x:auto; overflow-y:hidden; -webkit-overflow-scrolling:touch;}
+    .svgbox::-webkit-scrollbar{height:6px}
+    .svgbox::-webkit-scrollbar-thumb{background:rgba(15,40,70,.16); border-radius:99px}
+    figure svg{display:block; width:100%; height:auto; margin:0 auto;}
+    figure.wide svg{max-width:900px; min-width:660px;}
+    figure.narrow svg{max-width:470px; min-width:400px;}
+    figcaption{margin-top:14px; font-size:.808rem; color:var(--muted); text-align:center;
+      font-family:var(--mono); letter-spacing:.005em;}
+    @media(max-width:560px){ figure{padding:16px} figcaption{font-size:.76rem} }
+
+    /* ---- module chips ---- */
+    .chips{display:flex; flex-wrap:wrap; gap:6px; margin-top:9px}
+    .chip{font-family:var(--mono); font-size:.756rem; padding:3.5px 9px; border-radius:7px;
+      background:rgba(255,255,255,.66); border:1px solid var(--hair); color:var(--ink-2);
+      transition:.15s; box-shadow:0 1px 2px rgba(9,30,60,.03);}
+    .chip:hover{border-color:rgba(16,185,129,.4); background:rgba(16,185,129,.09); color:var(--green);
+      transform:translateY(-1px);}
+
+    /* ---- footer ---- */
+    footer{margin-top:60px; padding:38px 0 44px; border-top:1px solid var(--hair);
+      background:rgba(255,255,255,.5); -webkit-backdrop-filter:blur(16px); backdrop-filter:blur(16px);}
+    footer .wrap{display:flex; justify-content:space-between; gap:22px; flex-wrap:wrap; align-items:center}
+    footer p{margin:0; font-size:.858rem; color:var(--muted)}
+    .flinks{display:flex; gap:16px; flex-wrap:wrap; font-size:.858rem}
+
+    /* ---- scroll reveal ---- */
+    .rv{opacity:0; transform:translateY(16px); transition:opacity .62s cubic-bezier(.22,.9,.3,1), transform .62s cubic-bezier(.22,.9,.3,1);}
+    .rv.in{opacity:1; transform:none}
+
+    /* ============ diagram animation keyframes ============ */
+    .anim path.flow{stroke-dasharray:5 7; animation:dash 1.9s linear infinite; }
+    @keyframes dash{ to{ stroke-dashoffset:-24 } }
+
+    .anim .pkt{opacity:0}
+    .lit .pkt{animation:pkt 3.1s cubic-bezier(.5,.05,.5,.95) infinite}
+    @keyframes pkt{ 0%{opacity:0} 6%{opacity:1} 88%{opacity:1} 100%{opacity:0} }
+
+    .lit .ring{animation:ring 2.35s ease-out infinite}
+    @keyframes ring{ 0%{r:22; opacity:.75; stroke-width:2.4} 100%{r:44; opacity:0; stroke-width:.4} }
+
+    .lit .tick{animation:tick .5s ease-out both}
+    @keyframes tick{ from{stroke-dashoffset:26; opacity:0} to{stroke-dashoffset:0; opacity:1} }
+
+    .lit .fail{animation:fail 3.1s ease-in-out infinite}
+    @keyframes fail{ 0%,58%{opacity:0} 66%,84%{opacity:1} 100%{opacity:0} }
+
+    .bar-fill{transform-box:fill-box; transform-origin:left center; transform:scaleX(0);
+              transition:transform 1.5s cubic-bezier(.22,.9,.3,1)}
+    .lit .bar-fill{transform:scaleX(1)}
+
+    .peel{opacity:.62}
+    .lit .peel{animation:peel 5.4s ease-in-out infinite}
+    @keyframes peel{ 0%,42%{opacity:.72; transform:translateX(0)} 74%,100%{opacity:.34; transform:translateX(11px)} }
+
+    .cnt{font-family:var(--mono); font-variant-numeric:tabular-nums}
+
+    @media (prefers-reduced-motion: reduce){
+      html{scroll-behavior:auto}
+      .mesh::before,.mesh::after{animation:none}
+      .anim path.flow{animation:none; stroke-dasharray:none}
+      .lit .pkt,.lit .ring,.lit .fail,.lit .peel,.lit .tick{animation:none}
+      .pkt{opacity:1} .ring{opacity:0} .fail{opacity:.85} .peel{opacity:.62}
+      .rv{opacity:1; transform:none; transition:none}
+      .bar-fill{transition:none; transform:scaleX(1)}
+    }
+  </style>
+<style>
+.doc{max-width:860px;margin:0 auto;padding:120px 22px 80px;position:relative;z-index:2}
+.doc h1{font-size:2.2rem;margin:0 0 .4em}.doc h2{margin-top:2em}.doc h3{margin-top:1.6em}
+.doc table{border-collapse:collapse;width:100%;display:block;overflow-x:auto;font-size:.9rem;margin:1em 0}
+.doc th,.doc td{border:1px solid var(--line,#ddd);padding:6px 10px;text-align:left;vertical-align:top}
+.doc pre{overflow-x:auto}.doc img{max-width:100%}
+.doc p,.doc li{line-height:1.65}
+.doc figure.viz{margin:1.6em 0;padding:0}.doc figure.viz img{display:block;width:100%;border:1px solid #d8dde6;border-radius:14px;background:#fff}
+.doc figure.viz figcaption{font-size:.85rem;color:#5b6475;margin-top:.5em}
+.doc .crumb{font-size:.9rem;margin-bottom:1.2em}
+.doc td code{white-space:normal;overflow-wrap:anywhere}
+</style>
+</head><body>
+<div class="mesh"></div><div class="grain"></div>
+<nav class="top"><div class="wrap">
+<a class="brand" href="../../"><span class="dot"></span>100xPrism</a>
+<div class="navlinks"><a href="../../">100xPrism</a><a href="../../factory/" class="on">Factory</a><a href="../../ledger/">prism-ledger</a></div>
+<a class="nav-cta" href="https://github.com/rajitsaha/100xprism-factory">GitHub ↗</a>
+</div></nav>
+<main class="doc">
+<p class="crumb"><a href="../../factory/">← 100xPrism Factory</a></p>
+<h1 id="factory-configuration">Factory configuration</h1>
+<p>Session providers, pair-loop, usage recording, and where Factory keeps its data. Install and update steps are in the <a href="../../factory/">README</a>; every command is in the <a href="../../factory/runbook/">runbook</a>.</p>
+<h2 id="session-providers-and-pair-loop">Session providers and pair-loop</h2>
+<p>For an approved epic, choose one of these runs. Claude is the default.</p>
+<pre class="highlight"><code class="language-bash">100xprism-factory run EPIC-1 --provider codex
+100xprism-factory run EPIC-1 --pair-loop
+100xprism-factory run EPIC-1 --pair-loop --provider codex</code></pre>
+<p>Install Codex with <code>npm install -g @openai/codex</code>. Use a file-based <code>codex login</code> or set <code>CODEX_API_KEY</code> or <code>OPENAI_API_KEY</code>. Factory gives each Codex session a private home and applies its OS sandbox to the process and its children. Factory estimates Codex cost at standard short-context API rates for recognized models and labels it as estimated in both dashboards. The estimate uses the 30-minute rate for cache writes. Codex turns can span several requests, so the estimate uses one rate tier across the turn. <a href="https://developers.openai.com/api/docs/pricing">OpenAI API pricing</a></p>
+<p>Factory uses the installed 100xprism companion to normalize Codex tokens and price them with the same catalog as its token dashboard. Standalone Factory and older companions use a snapshot of the same module. Refresh it from the sibling checkout with <code>python3 scripts/sync_prism_pricing.py</code>.</p>
+<p>Pair-loop defaults to Claude coding and Codex reviewing. A Codex reviewer uses <code>gpt-6.2-sol</code> with <code>medium</code> reasoning by default. Factory reads <code>coder</code>, <code>reviewer</code>, <code>coder_model</code>, <code>reviewer_model</code>, <code>coder_reasoning_effort</code>, <code>reviewer_reasoning_effort</code> and <code>max_rounds</code> from the <code>pair_loop</code> object in <code>~/.100xprism/config.json</code>. An explicit provider selects the coder and assigns the other CLI to review. After local checks, the reviewer gets a read-only checkout of the exact commit. Findings go back to the worker before publication. The default limit is three rounds, subject to the plan's fix budget. Factory records handoffs and review evidence in its controller database and runs its usual PR and CI gates after approval.</p>
+<p>Repeat the flags when resuming or stepping through <code>task start</code> and <code>task advance</code>, or export <code>FACTORY_PAIR_LOOP=1</code> and optionally <code>FACTORY_PROVIDER=codex</code> for the shell.</p>
+<h2 id="session-and-pr-usage">Session and PR usage</h2>
+<p>Prism Ledger shows each Factory session, PR totals, activity totals, and sessions collected by 100xprism. Each view shows input, output, cache reads and cache writes. The Factory and 100xprism source totals are shown independently.</p>
+<p>Both dashboards list local checks reported in Factory handoffs and GitHub CI jobs observed by the controller in separate run lists. These runs carry check status and commit information. Model sessions, including sessions tagged <code>testing</code> or <code>test_fix</code>, keep their own token and cost totals.</p>
+<p>Factory tags worker sessions with the approved task's <code>activity</code> and tags reviewer, review-fix and test-fix sessions from the workflow. Use <code>activity</code> values such as <code>coding</code>, <code>testing</code>, <code>design</code>, <code>docs</code>, <code>document_reading</code>, and <code>image_generation</code> in the plan's task objects.</p>
+<p>Import a measured session run outside Factory with a stable provider session ID. Omit <code>--pr</code> for work that belongs to the project or epic.</p>
+<pre class="highlight"><code class="language-bash">100xprism-factory usage record --session-id design-001 --provider codex \
+  --activity design --model gpt-6.2-sol --pr 42 --stdin &lt;&lt;'JSON'
+{"usage":{"input_tokens":1200,"output_tokens":300,"cache_read_tokens":500},
+ "activities":{"document_reading":{"input_tokens":250}}}
+JSON</code></pre>
+<p>Supply <code>usage.cost_usd</code> for provider-reported cost or use <code>--cost-source estimated</code> for a supplied estimate. An image or tool run with a measured dollar amount can be recorded with a cost-only receipt. For an existing completed Factory invocation, <code>100xprism-factory usage breakdown INV-ID --stdin</code> accepts a JSON map of measured activities to token or cost fields. Measured portions and the unallocated remainder add up to the session total.</p>
+<h2 id="managed-postgres-on-macos">Managed Postgres on macOS</h2>
+<p>Install Factory with its Postgres extra before running setup:</p>
+<pre class="highlight"><code class="language-bash">cd ~
+uv tool install --upgrade '100xprism-factory[postgres]'
+export PATH="$HOME/.local/bin:$PATH"
+100xprism-factory install --database postgres</code></pre>
+<p>Keep <code>[postgres]</code> in the package spec when upgrading. If you see <code>postgres_driver_missing</code>, follow the error's <code>uv</code> command to restore the driver at your installed Factory version. For a persistent PATH update, run <code>uv tool update-shell</code> and open a new terminal.</p>
+<p>Factory's managed Postgres and prism-ledger's optional Postgres database serve different purposes. prism-ledger reads Factory from whichever database Factory is configured to use, so after a switch to Postgres it collects the Postgres data and ignores the SQLite file left behind. The integrated dashboard shows the ledger plus this machine's live Factory and token data, merged exactly as the next collection will store them, so nothing is counted twice.</p>
+<h2 id="dashboard-and-codex-setup">Dashboard and Codex setup</h2>
+<p><code>100xprism-factory dashboard --open</code> reopens an existing integrated dashboard. To start a separate instance or work around a port occupied by another app, use <code>100xprism-factory dashboard --port 8767 --open</code>.</p>
+<p>For Codex sessions or the default Claude–Codex pair loop, run <code>npm install -g @openai/codex</code> and <code>codex login</code>. Check <code>command -v codex</code> in the shell that launches Factory if the installer reports Codex as missing.</p>
+<h2 id="remote-data-on-supabase-optional">Remote data on Supabase (optional)</h2>
+<p>There are two separate settings, and you can use either one or both:</p>
+<ul>
+<li><strong>Factory's own database on Supabase</strong>, in place of local SQLite. Install with the PostgreSQL driver, then point <code>install</code> at the server:
+  <pre class="highlight"><code class="language-bash">cd ~
+uv tool install --upgrade '100xprism-factory[postgres]'   # or: pipx install '100xprism-factory[postgres]'
+export FACTORY_DATABASE_URL='postgresql://postgres.&lt;ref&gt;:&lt;password&gt;@aws-0-&lt;region&gt;.pooler.supabase.com:5432/postgres?sslmode=require'
+100xprism-factory install --database postgres</code></pre>
+  Put the <code>export FACTORY_DATABASE_URL=…</code> line in your shell profile so later commands use it too. Without <code>FACTORY_DATABASE_URL</code>, <code>--database postgres</code> starts a local Postgres in Docker.</li>
+<li><strong>Long-term history on Supabase</strong>, through prism-ledger. Factory keeps SQLite, and prism-ledger copies Factory and token usage into Supabase:
+  <pre class="highlight"><code class="language-bash">mkdir -p ~/.config/prism-ledger
+echo 'PRISM_LEDGER_DATABASE_URL=postgresql://…' &gt; ~/.config/prism-ledger/.env
+chmod 600 ~/.config/prism-ledger/.env
+prism-ledger collect                  # creates schema `ledger` on first run
+prism-ledger service install          # adds the hourly collection to the background jobs</code></pre>
+  If Factory itself uses an external Postgres, also add <code>FACTORY_DATABASE_URL=…</code> to that <code>.env</code> file so the hourly job can read Factory's data.</li>
+</ul>
+<p>For either one, use Supabase's <strong>Session pooler</strong> URL (Supabase &gt; Connect &gt; Session pooler). The direct <code>db.&lt;ref&gt;.supabase.co</code> host only works on IPv6 networks. URL-encode <code>@</code>, <code>:</code> or <code>/</code> in the password; for example, write <code>@</code> as <code>%40</code>.</p>
+<h2 id="use-it-in-claude-code">Use it in Claude Code</h2>
+<pre class="highlight"><code class="language-text">/factory Show whether card payments are available on the checkout page
+/factory EPIC-42
+/factory TASK-107</code></pre>
+<p>A feature description starts intake and produces a plan for approval. An epic ID loads the epic, its approval state, and its tasks. A task ID loads the task and its parent requirements. Enter an ID by itself. The skill asks for clarification if an ID is malformed, missing from the current repo, or followed by more text, such as <code>TASK-107 continue</code>.</p>
+<h2 id="from-plan-to-release">From plan to release</h2>
+<p>The skill covers intake and the draft plan. The rest of the lifecycle runs from the CLI. <code>EPIC-1</code> stands for your epic's ID.</p>
+<table>
+<thead>
+<tr>
+<th>Step</th>
+<th>Command</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Open the plan PR for a human to review and merge</td>
+<td><code>100xprism-factory plan publish EPIC-1 --repo .</code></td>
+</tr>
+<tr>
+<td>Verify the merged plan and create one issue per task</td>
+<td><code>100xprism-factory plan sync EPIC-1 --repo .</code></td>
+</tr>
+<tr>
+<td>Run workers, reviews, and gates until every task is verified</td>
+<td><code>100xprism-factory run EPIC-1 --repo .</code></td>
+</tr>
+<tr>
+<td>See all work, spend and session tokens in one page</td>
+<td><code>100xprism-factory dashboard --open</code> (served by prism-ledger, from Supabase when configured, else this machine's data)</td>
+</tr>
+<tr>
+<td>Watch one epic live in the browser, or as JSON</td>
+<td><code>100xprism-factory dashboard EPIC-1 --repo .</code> or <code>100xprism-factory status EPIC-1 --repo .</code></td>
+</tr>
+<tr>
+<td>Deploy the verified epic to staging and check it</td>
+<td><code>100xprism-factory release stage EPIC-1 --repo . --policy policy.json</code></td>
+</tr>
+<tr>
+<td>Remove worktrees after a verified release</td>
+<td><code>100xprism-factory cleanup EPIC-1 --repo .</code></td>
+</tr>
+</tbody>
+</table>
+<p>On a Mac with iTerm2, <code>run</code> opens an iTerm2 window for each worker and reviewer session and closes it when the session ends (<code>--launcher auto</code>). Elsewhere, or with <code>--launcher headless</code> or <code>FACTORY_LAUNCHER=headless</code>, sessions run without a window. Each session's token usage and cost are recorded when it exits.</p>
+<p>Workers authenticate with <code>CLAUDE_CODE_OAUTH_TOKEN</code> (from <code>claude setup-token</code>) or <code>ANTHROPIC_API_KEY</code>. The <a href="../../factory/runbook/">runbook</a> explains each step, the owner controls (<code>task pause</code>, <code>resume</code>, <code>retry</code>, <code>cancel</code>, <code>merge-mode</code>), who merges a green PR, and the recovery drill.</p>
+</main>
+</body></html>

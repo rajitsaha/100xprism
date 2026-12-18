@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Factory overview — 100xPrism documentation</title>
+<meta name="description" content="Why Factory exists, the AI delivery lifecycle, its loops, and how it accounts for AI spend." />
+<link rel="canonical" href="https://rajitsaha.github.io/100xprism/factory/overview/" />
+<!-- Generated from https://github.com/rajitsaha/100xprism-factory/blob/main/docs/OVERVIEW.md; edit that file, not this one. -->
+<style>
+    /* ============================================================
+       100xPrism docs — white base, green + blue tints, glass finish
+       ============================================================ */
+    :root{
+      --white:#ffffff;
+      --ink:#0b1220;
+      --ink-2:#1e293b;
+      --muted:#5b6b80;
+      --faint:#8496aa;
+
+      --green:#059669;
+      --green-lt:#10b981;
+      --green-glow:#34d399;
+      --blue:#0284c7;
+      --blue-lt:#38bdf8;
+      --blue-deep:#0369a1;
+
+      --amber:#b45309;
+      --amber-lt:#f59e0b;
+      --rose:#be123c;
+      --rose-lt:#fb7185;
+
+      --glass:rgba(255,255,255,.55);
+      --glass-strong:rgba(255,255,255,.74);
+      --glass-brd:rgba(255,255,255,.85);
+      --hair:rgba(15,40,70,.09);
+      --hair-2:rgba(15,40,70,.055);
+
+      --shadow-sm:0 1px 2px rgba(9,30,60,.05), 0 4px 14px rgba(9,30,60,.045);
+      --shadow:0 2px 4px rgba(9,30,60,.045), 0 10px 34px rgba(9,30,60,.075);
+      --shadow-lg:0 4px 8px rgba(9,30,60,.05), 0 24px 64px rgba(9,30,60,.11);
+
+      --r-sm:10px; --r:16px; --r-lg:22px; --r-xl:28px;
+
+      --mono:ui-monospace,"SF Mono",SFMono-Regular,"JetBrains Mono",Menlo,Consolas,monospace;
+      --sans:-apple-system,BlinkMacSystemFont,"Inter","Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+
+      --nav-h:60px;
+    }
+
+    *{box-sizing:border-box}
+    html{scroll-behavior:smooth; scroll-padding-top:calc(var(--nav-h) + 18px); overflow-x:clip;}
+    body{
+      margin:0; font-family:var(--sans); color:var(--ink);
+      background:var(--white);
+      -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility;
+      line-height:1.62; font-size:16.5px;
+      overflow-x:clip; max-width:100vw;
+    }
+
+    /* ---- ambient green/blue mesh on white ---- */
+    .mesh{position:fixed; inset:0; z-index:-2; pointer-events:none; background:var(--white);}
+    .mesh::before,.mesh::after{content:""; position:absolute; inset:-30%; }
+    .mesh::before{
+      background:
+        radial-gradient(48rem 34rem at 12% 4%,  rgba(16,185,129,.13), transparent 62%),
+        radial-gradient(44rem 32rem at 88% 12%, rgba(56,189,248,.14), transparent 62%),
+        radial-gradient(52rem 40rem at 50% 52%, rgba(45,212,191,.075), transparent 66%),
+        radial-gradient(40rem 34rem at 8% 88%,  rgba(56,189,248,.10), transparent 64%),
+        radial-gradient(40rem 30rem at 92% 82%, rgba(16,185,129,.10), transparent 64%);
+      animation:drift 34s ease-in-out infinite alternate;
+    }
+    .mesh::after{
+      background:radial-gradient(60rem 44rem at 68% 30%, rgba(2,132,199,.05), transparent 60%);
+      animation:drift 46s ease-in-out infinite alternate-reverse;
+    }
+    @keyframes drift{ from{transform:translate3d(-1.5%,-1%,0) scale(1)} to{transform:translate3d(2%,1.5%,0) scale(1.06)} }
+
+    .grain{
+      position:fixed; inset:0; z-index:-1; pointer-events:none; opacity:.5;
+      background-image:linear-gradient(rgba(15,40,70,.028) 1px, transparent 1px),
+                       linear-gradient(90deg, rgba(15,40,70,.028) 1px, transparent 1px);
+      background-size:56px 56px;
+      -webkit-mask-image:radial-gradient(ellipse 100% 62% at 50% 32%, #000 20%, transparent 78%);
+              mask-image:radial-gradient(ellipse 100% 62% at 50% 32%, #000 20%, transparent 78%);
+    }
+
+    /* ---- layout ---- */
+    .wrap{max-width:1180px; margin:0 auto; padding:0 26px;}
+    /* grid/flex children default to min-width:auto and refuse to shrink below their
+       content — which pushes wide diagrams and code past the viewport. Opt out. */
+    .hero-grid>*, .cards>*, .glass>*, figure, .svgbox, .tbl-wrap{min-width:0}
+    @media(max-width:560px){ .wrap{padding:0 16px} }
+    section{padding:72px 0 8px; scroll-margin-top:calc(var(--nav-h) + 18px);}
+    section:last-of-type{padding-bottom:40px}
+
+    h1,h2,h3,h4{line-height:1.18; letter-spacing:-.021em; margin:0;}
+    h1{font-size:clamp(2.3rem,5.4vw,3.85rem); font-weight:800; letter-spacing:-.036em;}
+    h2{font-size:clamp(1.62rem,3vw,2.2rem); font-weight:760; letter-spacing:-.028em;}
+    h3{font-size:1.09rem; font-weight:700;}
+    p{margin:.85em 0}
+    a{color:var(--blue); text-decoration:none}
+    a:hover{text-decoration:underline}
+
+    .grad{background:linear-gradient(104deg,var(--green) 0%, #0d9488 42%, var(--blue) 100%);
+          -webkit-background-clip:text; background-clip:text; color:transparent;}
+
+    .eyebrow{
+      display:inline-flex; align-items:center; gap:8px;
+      font-family:var(--mono); font-size:.685rem; font-weight:650;
+      letter-spacing:.15em; text-transform:uppercase; color:var(--green);
+      margin-bottom:14px;
+    }
+    .eyebrow::before{content:""; width:22px; height:2px; border-radius:2px;
+      background:linear-gradient(90deg,var(--green-lt),var(--blue-lt));}
+
+    .lede{font-size:1.045rem; color:var(--muted); max-width:74ch; margin:.7em 0 0;}
+    .sec-head{margin-bottom:30px}
+
+    /* ---- glass ---- */
+    .glass{
+      background:var(--glass);
+      -webkit-backdrop-filter:blur(20px) saturate(180%);
+              backdrop-filter:blur(20px) saturate(180%);
+      border:1px solid var(--glass-brd);
+      border-radius:var(--r-lg);
+      box-shadow:var(--shadow), inset 0 1px 0 rgba(255,255,255,.95);
+      position:relative; overflow:hidden;
+    }
+    .glass::after{
+      content:""; position:absolute; inset:0; border-radius:inherit; pointer-events:none;
+      background:linear-gradient(150deg, rgba(255,255,255,.55) 0%, transparent 34%, transparent 66%, rgba(255,255,255,.24) 100%);
+      opacity:.8;
+    }
+    .glass>*{position:relative; z-index:1}
+    .pad{padding:26px 28px}
+
+    /* ---- nav ---- */
+    nav.top{
+      position:sticky; top:0; z-index:60; height:var(--nav-h);
+      background:rgba(255,255,255,.7);
+      -webkit-backdrop-filter:blur(22px) saturate(180%);
+              backdrop-filter:blur(22px) saturate(180%);
+      border-bottom:1px solid var(--hair);
+    }
+    nav.top .wrap{height:100%; display:flex; align-items:center; gap:20px;}
+    .brand{display:flex; align-items:center; gap:9px; font-weight:800; letter-spacing:-.03em;
+           font-size:1.02rem; color:var(--ink); flex:0 0 auto;}
+    .brand:hover{text-decoration:none}
+    .brand .dot{width:9px;height:9px;border-radius:50%;
+      background:linear-gradient(135deg,var(--green-glow),var(--blue-lt));
+      box-shadow:0 0 0 3px rgba(16,185,129,.16);}
+    .navlinks{
+      display:flex; gap:2px; overflow-x:auto; flex:1 1 auto;
+      scrollbar-width:none; -ms-overflow-style:none; mask-image:linear-gradient(90deg,#000 92%,transparent);
+    }
+    .navlinks::-webkit-scrollbar{display:none}
+    .navlinks a{
+      font-size:.822rem; font-weight:560; color:var(--muted);
+      padding:6px 10px; border-radius:8px; white-space:nowrap; transition:.16s;
+    }
+    .navlinks a:hover{color:var(--ink); background:rgba(16,185,129,.09); text-decoration:none}
+    .navlinks a.on{color:var(--green); background:rgba(16,185,129,.115); font-weight:660}
+    @media(max-width:860px){ .navlinks a{font-size:.79rem; padding:6px 8px} }
+    .nav-cta{
+      flex:0 0 auto; font-size:.79rem; font-weight:680; padding:7px 14px; border-radius:9px;
+      background:linear-gradient(135deg,var(--green) 0%,var(--blue-deep) 100%); color:#fff;
+      box-shadow:0 2px 10px rgba(5,150,105,.28);
+    }
+    .nav-cta:hover{text-decoration:none; filter:brightness(1.07)}
+    @media(max-width:620px){ .nav-cta{display:none} }
+
+    /* ---- hero ---- */
+    header.hero{padding:64px 0 8px; position:relative;}
+    .hero-grid{display:grid; grid-template-columns:1.04fr .96fr; gap:48px; align-items:center;}
+    @media(max-width:940px){ .hero-grid{grid-template-columns:1fr; gap:34px} }
+
+    .pill{
+      display:inline-flex; align-items:center; gap:9px; padding:6px 13px 6px 8px;
+      border-radius:999px; font-size:.775rem; font-weight:600; color:var(--ink-2);
+      background:var(--glass-strong); border:1px solid var(--glass-brd);
+      -webkit-backdrop-filter:blur(14px) saturate(170%); backdrop-filter:blur(14px) saturate(170%);
+      box-shadow:var(--shadow-sm); margin-bottom:20px;
+    }
+    .pill b{
+      font-family:var(--mono); font-size:.72rem; font-weight:700; padding:2px 8px; border-radius:999px;
+      background:linear-gradient(135deg,rgba(16,185,129,.17),rgba(56,189,248,.17));
+      color:var(--green); border:1px solid rgba(16,185,129,.24);
+    }
+    .hero p.sub{font-size:1.1rem; color:var(--muted); max-width:56ch; margin-top:18px}
+
+    .cta-row{display:flex; flex-wrap:wrap; gap:11px; margin-top:26px; align-items:center}
+    .btn{
+      display:inline-flex; align-items:center; gap:8px; font-weight:680; font-size:.9rem;
+      padding:11px 19px; border-radius:12px; transition:.18s; border:1px solid transparent;
+    }
+    .btn-p{background:linear-gradient(135deg,var(--green) 0%,var(--blue-deep) 100%); color:#fff;
+           box-shadow:0 3px 16px rgba(5,150,105,.3);}
+    .btn-p:hover{text-decoration:none; transform:translateY(-1px); box-shadow:0 6px 22px rgba(5,150,105,.38)}
+    .btn-g{background:var(--glass-strong); border-color:var(--glass-brd); color:var(--ink-2);
+      -webkit-backdrop-filter:blur(14px); backdrop-filter:blur(14px); box-shadow:var(--shadow-sm);}
+    .btn-g:hover{text-decoration:none; transform:translateY(-1px); box-shadow:var(--shadow)}
+
+    /* ---- code ---- */
+    code{font-family:var(--mono); font-size:.855em; background:rgba(2,132,199,.075);
+      color:var(--blue-deep); padding:.14em .42em; border-radius:5px;
+      border:1px solid rgba(2,132,199,.11);
+      overflow-wrap:anywhere; word-break:break-word;}
+    pre{
+      margin:16px 0; padding:16px 18px; overflow-x:auto; border-radius:var(--r);
+      background:rgba(248,252,255,.72); border:1px solid var(--hair);
+      -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px);
+      box-shadow:inset 0 1px 0 rgba(255,255,255,.9);
+      font-family:var(--mono); font-size:.828rem; line-height:1.72; color:var(--ink-2);
+    }
+    pre code{background:none; border:none; padding:0; color:inherit; white-space:pre;}
+    .c-cmt{color:var(--faint)}
+    .c-fn{color:var(--green); font-weight:600}
+    .c-str{color:var(--blue-deep)}
+
+    /* ---- tables ---- */
+    .tbl-wrap{overflow-x:auto; border-radius:var(--r); border:1px solid var(--hair);
+      background:rgba(255,255,255,.5); -webkit-backdrop-filter:blur(14px); backdrop-filter:blur(14px);
+      box-shadow:var(--shadow-sm); margin:18px 0;}
+    table{width:100%; border-collapse:collapse; font-size:.885rem; min-width:520px;}
+    th{
+      text-align:left; font-weight:680; font-size:.712rem; letter-spacing:.09em; text-transform:uppercase;
+      color:var(--muted); padding:12px 16px; border-bottom:1px solid var(--hair);
+      background:rgba(240,250,252,.6); white-space:nowrap;
+    }
+    td{padding:11px 16px; border-bottom:1px solid var(--hair-2); vertical-align:top; color:var(--ink-2);}
+    tr:last-child td{border-bottom:none}
+    tbody tr{transition:background .15s}
+    tbody tr:hover{background:rgba(16,185,129,.045)}
+    td code{white-space:nowrap}
+    .num{text-align:right; font-family:var(--mono); font-variant-numeric:tabular-nums;}
+
+    /* ---- status chips ---- */
+    .st{display:inline-flex; align-items:center; gap:5px; font-size:.755rem; font-weight:680;
+        padding:3px 9px; border-radius:999px; white-space:nowrap; font-family:var(--sans);}
+    .st-y{background:rgba(16,185,129,.13); color:var(--green); border:1px solid rgba(16,185,129,.24)}
+    .st-p{background:rgba(245,158,11,.15); color:var(--amber); border:1px solid rgba(245,158,11,.28)}
+    .st-n{background:rgba(190,18,60,.10); color:var(--rose); border:1px solid rgba(190,18,60,.2)}
+    .st-i{background:rgba(2,132,199,.11); color:var(--blue-deep); border:1px solid rgba(2,132,199,.2)}
+    tr.drift{background:repeating-linear-gradient(135deg,rgba(190,18,60,.04) 0 9px,transparent 9px 18px)}
+    tr.drift:hover{background:repeating-linear-gradient(135deg,rgba(190,18,60,.075) 0 9px,transparent 9px 18px)}
+    tr.drift td:first-child{box-shadow:inset 3px 0 0 var(--rose-lt)}
+
+    /* ---- cards ---- */
+    .cards{display:grid; gap:16px; margin-top:22px}
+    .g2{grid-template-columns:repeat(2,1fr)}
+    .g3{grid-template-columns:repeat(3,1fr)}
+    .g4{grid-template-columns:repeat(4,1fr)}
+    @media(max-width:900px){ .g3,.g4{grid-template-columns:repeat(2,1fr)} }
+    @media(max-width:620px){ .g2,.g3,.g4{grid-template-columns:1fr} }
+    .card{padding:20px 22px}
+    .card h3{margin-bottom:7px; display:flex; align-items:center; gap:8px}
+    .card p{margin:0; font-size:.878rem; color:var(--muted); line-height:1.62}
+    .card .big{font-family:var(--mono); font-size:1.72rem; font-weight:750; letter-spacing:-.03em;
+      background:linear-gradient(120deg,var(--green),var(--blue)); -webkit-background-clip:text;
+      background-clip:text; color:transparent; display:block; margin-bottom:2px;}
+
+    .note{
+      border-radius:var(--r); padding:15px 18px; margin:18px 0; font-size:.888rem;
+      background:rgba(255,255,255,.56); border:1px solid var(--glass-brd);
+      -webkit-backdrop-filter:blur(16px) saturate(170%); backdrop-filter:blur(16px) saturate(170%);
+      box-shadow:var(--shadow-sm); color:var(--ink-2);
+    }
+    .note strong{color:var(--ink)}
+    .note.warn{border-left:3px solid var(--amber-lt); background:rgba(255,251,240,.66)}
+    .note.bad{border-left:3px solid var(--rose-lt);  background:rgba(255,245,247,.66)}
+    .note.good{border-left:3px solid var(--green-lt); background:rgba(240,253,248,.66)}
+    .note p:first-child{margin-top:0} .note p:last-child{margin-bottom:0}
+
+    /* ---- figure / diagram ---- */
+    figure{margin:26px 0; padding:24px; border-radius:var(--r-lg);
+      background:var(--glass); border:1px solid var(--glass-brd);
+      -webkit-backdrop-filter:blur(20px) saturate(180%); backdrop-filter:blur(20px) saturate(180%);
+      box-shadow:var(--shadow), inset 0 1px 0 rgba(255,255,255,.95);}
+    /* keep diagram text legible: never upscale past natural size, scroll instead of shrinking */
+    .svgbox{overflow-x:auto; overflow-y:hidden; -webkit-overflow-scrolling:touch;}
+    .svgbox::-webkit-scrollbar{height:6px}
+    .svgbox::-webkit-scrollbar-thumb{background:rgba(15,40,70,.16); border-radius:99px}
+    figure svg{display:block; width:100%; height:auto; margin:0 auto;}
+    figure.wide svg{max-width:900px; min-width:660px;}
+    figure.narrow svg{max-width:470px; min-width:400px;}
+    figcaption{margin-top:14px; font-size:.808rem; color:var(--muted); text-align:center;
+      font-family:var(--mono); letter-spacing:.005em;}
+    @media(max-width:560px){ figure{padding:16px} figcaption{font-size:.76rem} }
+
+    /* ---- module chips ---- */
+    .chips{display:flex; flex-wrap:wrap; gap:6px; margin-top:9px}
+    .chip{font-family:var(--mono); font-size:.756rem; padding:3.5px 9px; border-radius:7px;
+      background:rgba(255,255,255,.66); border:1px solid var(--hair); color:var(--ink-2);
+      transition:.15s; box-shadow:0 1px 2px rgba(9,30,60,.03);}
+    .chip:hover{border-color:rgba(16,185,129,.4); background:rgba(16,185,129,.09); color:var(--green);
+      transform:translateY(-1px);}
+
+    /* ---- footer ---- */
+    footer{margin-top:60px; padding:38px 0 44px; border-top:1px solid var(--hair);
+      background:rgba(255,255,255,.5); -webkit-backdrop-filter:blur(16px); backdrop-filter:blur(16px);}
+    footer .wrap{display:flex; justify-content:space-between; gap:22px; flex-wrap:wrap; align-items:center}
+    footer p{margin:0; font-size:.858rem; color:var(--muted)}
+    .flinks{display:flex; gap:16px; flex-wrap:wrap; font-size:.858rem}
+
+    /* ---- scroll reveal ---- */
+    .rv{opacity:0; transform:translateY(16px); transition:opacity .62s cubic-bezier(.22,.9,.3,1), transform .62s cubic-bezier(.22,.9,.3,1);}
+    .rv.in{opacity:1; transform:none}
+
+    /* ============ diagram animation keyframes ============ */
+    .anim path.flow{stroke-dasharray:5 7; animation:dash 1.9s linear infinite; }
+    @keyframes dash{ to{ stroke-dashoffset:-24 } }
+
+    .anim .pkt{opacity:0}
+    .lit .pkt{animation:pkt 3.1s cubic-bezier(.5,.05,.5,.95) infinite}
+    @keyframes pkt{ 0%{opacity:0} 6%{opacity:1} 88%{opacity:1} 100%{opacity:0} }
+
+    .lit .ring{animation:ring 2.35s ease-out infinite}
+    @keyframes ring{ 0%{r:22; opacity:.75; stroke-width:2.4} 100%{r:44; opacity:0; stroke-width:.4} }
+
+    .lit .tick{animation:tick .5s ease-out both}
+    @keyframes tick{ from{stroke-dashoffset:26; opacity:0} to{stroke-dashoffset:0; opacity:1} }
+
+    .lit .fail{animation:fail 3.1s ease-in-out infinite}
+    @keyframes fail{ 0%,58%{opacity:0} 66%,84%{opacity:1} 100%{opacity:0} }
+
+    .bar-fill{transform-box:fill-box; transform-origin:left center; transform:scaleX(0);
+              transition:transform 1.5s cubic-bezier(.22,.9,.3,1)}
+    .lit .bar-fill{transform:scaleX(1)}
+
+    .peel{opacity:.62}
+    .lit .peel{animation:peel 5.4s ease-in-out infinite}
+    @keyframes peel{ 0%,42%{opacity:.72; transform:translateX(0)} 74%,100%{opacity:.34; transform:translateX(11px)} }
+
+    .cnt{font-family:var(--mono); font-variant-numeric:tabular-nums}
+
+    @media (prefers-reduced-motion: reduce){
+      html{scroll-behavior:auto}
+      .mesh::before,.mesh::after{animation:none}
+      .anim path.flow{animation:none; stroke-dasharray:none}
+      .lit .pkt,.lit .ring,.lit .fail,.lit .peel,.lit .tick{animation:none}
+      .pkt{opacity:1} .ring{opacity:0} .fail{opacity:.85} .peel{opacity:.62}
+      .rv{opacity:1; transform:none; transition:none}
+      .bar-fill{transition:none; transform:scaleX(1)}
+    }
+  </style>
+<style>
+.doc{max-width:860px;margin:0 auto;padding:120px 22px 80px;position:relative;z-index:2}
+.doc h1{font-size:2.2rem;margin:0 0 .4em}.doc h2{margin-top:2em}.doc h3{margin-top:1.6em}
+.doc table{border-collapse:collapse;width:100%;display:block;overflow-x:auto;font-size:.9rem;margin:1em 0}
+.doc th,.doc td{border:1px solid var(--line,#ddd);padding:6px 10px;text-align:left;vertical-align:top}
+.doc pre{overflow-x:auto}.doc img{max-width:100%}
+.doc p,.doc li{line-height:1.65}
+.doc figure.viz{margin:1.6em 0;padding:0}.doc figure.viz img{display:block;width:100%;border:1px solid #d8dde6;border-radius:14px;background:#fff}
+.doc figure.viz figcaption{font-size:.85rem;color:#5b6475;margin-top:.5em}
+.doc .crumb{font-size:.9rem;margin-bottom:1.2em}
+.doc td code{white-space:normal;overflow-wrap:anywhere}
+</style>
+</head><body>
+<div class="mesh"></div><div class="grain"></div>
+<nav class="top"><div class="wrap">
+<a class="brand" href="../../"><span class="dot"></span>100xPrism</a>
+<div class="navlinks"><a href="../../">100xPrism</a><a href="../../factory/" class="on">Factory</a><a href="../../ledger/">prism-ledger</a></div>
+<a class="nav-cta" href="https://github.com/rajitsaha/100xprism-factory">GitHub ↗</a>
+</div></nav>
+<main class="doc">
+<p class="crumb"><a href="../../factory/">← 100xPrism Factory</a></p>
+<h1 id="factory-overview-why-and-how">Factory overview: why and how</h1>
+<p>The ideas behind 100xPrism Factory: the delivery lifecycle it implements, how its loops fit together, and how it accounts for AI spend. For installing and running it, see the <a href="../../factory/">README</a>.</p>
+<p><strong>Read the story:</strong> <a href="https://medium.com/@saha.rajit/why-i-built-100xprism-factory-from-vibe-coding-to-an-ai-software-factory-36e1a238ae51">Why I Built 100xPrism Factory</a>.</p>
+<h2 id="why-this-repository-exists">Why this repository exists</h2>
+<p>When engineers start using coding agents, they can each develop a different way to write specs, run tests, and ask for review. That makes it hard for a team to tell whether AI helped ship the feature sooner or moved the work into review and rework. This repo demonstrates a shared workflow that starts with a product outcome and ends with evidence that the change is ready to ship and healthy after release.</p>
+<p>The leadership question is how to make that workflow easy for many engineers to adopt and how to measure its effect on delivery. Start with one feature and one repository. Measure time to an approved plan, time waiting for review or CI, rework, and time to a healthy release. Compare those measures with a baseline before drawing conclusions about team velocity.</p>
+<h2 id="from-individual-productivity-to-organizational-engineering-productivity">From individual productivity to organizational engineering productivity</h2>
+<p><img alt="Conceptual AI-assisted engineering lifecycle showing human-approved plans, orchestration, parallel API and UI workers, independent review and feedback loops, PR and CI gates, integration testing, release verification and measurable outcomes" src="../../img/00-engineering-productivity.svg" /></p>
+<p><em>A conceptual view of how engineering teams can adopt coding agents as a shared development practice while maintaining human judgment, engineering discipline and accountability. The diagram illustrates the intended workflow, not a claim of validated enterprise productivity.</em></p>
+<h2 id="who-this-is-for">Who this is for</h2>
+<ul>
+<li><strong>Engineering leaders and platform teams</strong> designing a common way for teams to use coding agents while keeping their existing repository policies and CI.</li>
+<li><strong>Product managers and tech leads</strong> who need to turn a feature request into scope, acceptance criteria, and a plan the team can approve.</li>
+<li><strong>Engineers, reviewers, and release owners</strong> who want to see who owns each decision, which checks apply, and what happens when a gate fails.</li>
+</ul>
+<h2 id="what-is-ai-dlc">What is AI-DLC?</h2>
+<p>The <strong>AI-driven development life cycle (AI-DLC)</strong> is a way for people and AI to work together through planning, construction, and operations. AI helps clarify requests, drafts plans and tests, and carries the agreed context into implementation and release. People supply product and technical judgment and approve consequential decisions. Requirements, design choices, and test evidence live in shared project artifacts so the next session can pick up the work. <a href="https://aws.amazon.com/blogs/devops/ai-driven-development-life-cycle/">AI-DLC methodology</a></p>
+<p><img alt="AI development lifecycle from intake and plan review through build, merge, release, monitoring, and recovery" src="../../img/01-ai-development-lifecycle.png" /></p>
+<table>
+<thead>
+<tr>
+<th>Phase</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Inception</strong></td>
+<td>A product manager asks to show whether checkout supports card payments. The team agrees when the status appears, how keyboard and screen-reader users get the same information, and what is in scope. The approved plan records those criteria.</td>
+</tr>
+<tr>
+<td><strong>Construction</strong></td>
+<td>Claude workers implement the payment status and verify its behavior in separate worktrees. A reviewer checks the exact PR head, and CI runs the required checks on the merge candidate.</td>
+</tr>
+<tr>
+<td><strong>Operations</strong></td>
+<td>The release workflow checks the built artifact in staging, monitors it after rollout, and verifies that recovery restored the baseline if health fails. A breach becomes a remediation task with its own evidence.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="what-is-an-ai-software-factory">What is an AI software factory?</h2>
+<p>An <strong>AI software factory</strong> is the tooling that makes this lifecycle repeatable in a repository. In this design, the team starts in Claude Code. A Claude supervisor proposes the plan and coordinates decisions. The Factory controller schedules tasks, applies repository policy, and records state. Claude workers and independent reviewers run in separate sessions with the team's approved 100xPrism skills, hooks, and workflows.</p>
+<p><img alt="Factory loops for plan review, code review, and release recovery" src="../../img/02-factory-loops.png" /></p>
+<p>The dashboard design follows three loops.</p>
+<ul>
+<li><strong>Plan review.</strong> Turn the request into requirements and tasks. Pair-loop review sends unresolved findings back to the planner. A human approves the resulting plan PR before implementation.</li>
+<li><strong>Code review.</strong> Each worker uses a task branch and worktree. Its handoff records the current commit, test results, PR, and remaining work. Each Claude session publishes to its own inbox, so parallel tasks and retries keep separate files. After a successful handoff, the controller saves it, exits the task's Claude session, and closes any terminal it started for that task. This frees the live session and local resources. When the worktree is removed, Factory deletes its worktree-named handoff file and retains the saved task record. A changed PR head needs fresh review.</li>
+<li><strong>Release and recovery.</strong> Required CI checks decide whether a reviewed change can merge. Regression runs on the actual merged commit. Staging then checks the artifact that would be promoted. Health monitoring can stop a rollout, trigger approved rollback, and verify recovery.</li>
+</ul>
+<p>For checkout, a requirement ID can link the status-mapping unit test, the end-to-end checkout test, and the UI and accessibility review. The repo policy also specifies coverage and security checks, plus a performance test when the change warrants one. The dashboard should show which evidence cleared each gate and why a missing, failing, or stale check stopped progress.</p>
+<h3 id="one-factory-task">One Factory task</h3>
+<p><img alt="One task follows a Claude worktree, local tests, a PR, independent review, and human merge. Solid paths show behavior from the earlier preview. Dashed paths show additions planned for the rebuild." src="../../img/05-one-factory-task.png" /></p>
+<ul>
+<li><strong>Earlier preview.</strong> A Claude worker implemented and tested in its own worktree, opened a PR, and handed off the commit SHA. An independent reviewer could request fixes. The controller checked that approval matched the current head and waited for a human merge by default.</li>
+<li><strong>Now built.</strong> Factory sends a failed CI result back to the worker, reruns CI on the new merge candidate, and requires fresh review for a changed head. Once review and CI are green, Factory merges low-risk heads itself and leaves the rest for a human, with its reasons (per-task <code>auto</code>, <code>human</code>, or <code>decide</code>). After the merge, Factory passes the merged SHA and verification evidence to the epic release workflow.</li>
+</ul>
+<h3 id="several-tasks-in-one-epic">Several tasks in one epic</h3>
+<p><img alt="The checkout API and UI tasks run in parallel. Both must merge before the end-to-end task starts. The planned epic release follows merged-commit regression." src="../../img/06-parallel-epic-tasks.png" /></p>
+<p>For checkout, <strong>A</strong> implements the API and <strong>B</strong> builds the UI against the agreed API contract. They can run at the same time because their worktrees and files are separate. <strong>C</strong> adds the end-to-end test after both PRs merge. The scheduler starts a task only after every task it depends on is verified, and runs at most <code>max_parallel</code> workers at once. The epic release (<code>release stage</code>) refuses to start while any task that has not been cancelled is unverified. It then deploys one image built from the pinned merged revision to staging and checks its health.</p>
+<h2 id="how-the-pieces-fit-together">How the pieces fit together</h2>
+<p>AI-DLC describes how the team develops and delivers software. The Factory coordinates that work across sessions and GitHub. Inside each session, a coding agent uses a model, a harness, context, and tools to complete its assignment.</p>
+<table>
+<thead>
+<tr>
+<th>Concept</th>
+<th>What it does in the Factory</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Model</strong></td>
+<td>Claude interprets the brief, proposes changes, and decides which available tools to call. Factory can configure different models for planning, implementation, and review.</td>
+</tr>
+<tr>
+<td><strong>Harness</strong></td>
+<td>Claude Code runs the session around the model. It supplies context, executes tool calls, applies permissions and hooks, and returns results to the model.</td>
+</tr>
+<tr>
+<td><strong>Coding agent</strong></td>
+<td>A running session with an assignment, a model, and access to specified tools. A worker implements a task in its worktree. A separate reviewer evaluates the resulting change against the same requirements.</td>
+</tr>
+<tr>
+<td><strong>Tools and MCP</strong></td>
+<td>Git, file search, test runners, and GitHub provide actions and evidence. The Model Context Protocol (MCP) can connect a session to an approved source such as an issue tracker or design system.</td>
+</tr>
+<tr>
+<td><strong>Context engineering</strong></td>
+<td>Decide what each role sees and when. A worker gets the approved requirement, relevant files, repo rules, and acceptance checks. A reviewer gets the requirement, diff, and test evidence. A resumed session gets the last checkpoint and next action.</td>
+</tr>
+<tr>
+<td><strong>Retrieval-augmented generation (RAG)</strong></td>
+<td>Find relevant information and include it in the model's context. A worker can look up an API contract or design decision before editing. For this demo, start with pinned files and repo search. An indexed retriever can help later if the relevant material spans many repos or systems.</td>
+</tr>
+<tr>
+<td><strong>Loop engineering</strong></td>
+<td>Define what repeats, what counts as success, and when to stop. Here that means implementing a change, checking it, reviewing the exact commit, fixing blocking findings, and repeating within a limit before handing the decision to a human.</td>
+</tr>
+</tbody>
+</table>
+<p>Context engineering prepares the information a session needs. Retrieval is one way to supply that information. The harness runs the session, and the Factory applies the rules that span sessions, such as verifying a handoff, releasing a dependent task, or waiting for CI on a new commit. <a href="https://www.anthropic.com/research/effective-context-engineering-for-ai-agents">Context engineering</a> · <a href="https://www.anthropic.com/research/effective-harnesses-for-long-running-agents">Agent harnesses</a> · <a href="https://arxiv.org/abs/2005.11401">RAG paper</a></p>
+<p><strong>Checkout example.</strong> The worker receives the approved card-payment requirement and its test IDs. Claude Code lets it find the checkout contract, edit the worktree, and run tests. An independent review sends a missing keyboard interaction back to the worker. After a fix, the Factory records the new commit and waits for a fresh review and CI results. When the task hands off, the dashboard can show the requirement, commits, review rounds, and evidence that cleared the gate. <a href="https://www.anthropic.com/research/building-effective-agents">Agent feedback loops</a></p>
+<h2 id="what-does-it-cost-to-ship-with-ai">What does it cost to ship with AI?</h2>
+<p>The Factory should show <strong>AI spend per PR, per feature, and per product</strong> alongside delivery time and quality. Include planning, implementation, review, and retries. A rejected attempt still consumes resources. Factory keeps a history for each worktree in local SQLite, including the task context, session and review timing, token usage, and known cost. Token counts and cost come from the final usage report Claude Code prints when a session exits; Factory lets a session that has handed off finish so that report is written. The dashboard can show that history after the worktree is cleaned up.</p>
+<table>
+<thead>
+<tr>
+<th>Level</th>
+<th>What to count</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>PR</strong></td>
+<td>Model spend attributable to that PR, including implementation, review, and rework.</td>
+</tr>
+<tr>
+<td><strong>Feature or epic</strong></td>
+<td>Its PR spend plus shared planning, failed attempts that never reached a PR, and any model-assisted release or recovery work.</td>
+</tr>
+<tr>
+<td><strong>Product</strong></td>
+<td>Feature spend plus product-wide work such as maintenance, incidents, and shared tooling, over a stated period.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Example.</strong> If two checkout PRs cost $4.50 and $3.00, and shared planning and a discarded attempt cost $2.50, the feature used <strong>$10.00 in AI model spend</strong>. Add shared costs once. Show CI and infrastructure costs separately when available, and label projected or unmetered spend clearly. The <a href="https://github.com/rajitsaha/100xprism-factory/blob/main/docs/ARCHITECTURE.md#cost-accounting">cost accounting design</a> defines how those totals roll up.</p>
+<p><strong>Orchestration counts too.</strong> Factory's controller is code and spends nothing, but the Claude Code or Codex session you drive it from does. Factory records that session, the day and the epic whenever it runs a command that changes Factory's state (<code>run</code>, <code>task retry</code>, <code>plan publish</code> and the like), and <code>100xprism-factory usage orchestration</code> fills in earlier days from the transcripts on your machine. The dashboard prices those session-days at API list prices as each epic's orchestration, next to its workers and reviewers.</p>
+<p><strong>Keep the history beyond this laptop.</strong> Factory's database and the AI tool logs live on one machine, and Claude Code deletes its transcripts after 30 days. <a href="../../ledger/">prism-ledger</a> is the one place for all of it: it scans Claude Code, Codex, Cursor, Pi and Antigravity logs every minute, and copies Factory's data and those sessions into an external Postgres database (Supabase or Neon) every hour, with an append-only audit trail and daily local snapshots. <code>prism-ledger dashboard</code> shows spend by day, model and task, linked to each issue and PR. Unknown costs stay unknown, never $0.</p>
+</main>
+</body></html>

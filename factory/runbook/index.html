@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Factory runbook — 100xPrism documentation</title>
+<meta name="description" content="Every Factory command from intake to cleanup." />
+<link rel="canonical" href="https://rajitsaha.github.io/100xprism/factory/runbook/" />
+<!-- Generated from https://github.com/rajitsaha/100xprism-factory/blob/main/docs/RUNBOOK.md; edit that file, not this one. -->
+<style>
+    /* ============================================================
+       100xPrism docs — white base, green + blue tints, glass finish
+       ============================================================ */
+    :root{
+      --white:#ffffff;
+      --ink:#0b1220;
+      --ink-2:#1e293b;
+      --muted:#5b6b80;
+      --faint:#8496aa;
+
+      --green:#059669;
+      --green-lt:#10b981;
+      --green-glow:#34d399;
+      --blue:#0284c7;
+      --blue-lt:#38bdf8;
+      --blue-deep:#0369a1;
+
+      --amber:#b45309;
+      --amber-lt:#f59e0b;
+      --rose:#be123c;
+      --rose-lt:#fb7185;
+
+      --glass:rgba(255,255,255,.55);
+      --glass-strong:rgba(255,255,255,.74);
+      --glass-brd:rgba(255,255,255,.85);
+      --hair:rgba(15,40,70,.09);
+      --hair-2:rgba(15,40,70,.055);
+
+      --shadow-sm:0 1px 2px rgba(9,30,60,.05), 0 4px 14px rgba(9,30,60,.045);
+      --shadow:0 2px 4px rgba(9,30,60,.045), 0 10px 34px rgba(9,30,60,.075);
+      --shadow-lg:0 4px 8px rgba(9,30,60,.05), 0 24px 64px rgba(9,30,60,.11);
+
+      --r-sm:10px; --r:16px; --r-lg:22px; --r-xl:28px;
+
+      --mono:ui-monospace,"SF Mono",SFMono-Regular,"JetBrains Mono",Menlo,Consolas,monospace;
+      --sans:-apple-system,BlinkMacSystemFont,"Inter","Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+
+      --nav-h:60px;
+    }
+
+    *{box-sizing:border-box}
+    html{scroll-behavior:smooth; scroll-padding-top:calc(var(--nav-h) + 18px); overflow-x:clip;}
+    body{
+      margin:0; font-family:var(--sans); color:var(--ink);
+      background:var(--white);
+      -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility;
+      line-height:1.62; font-size:16.5px;
+      overflow-x:clip; max-width:100vw;
+    }
+
+    /* ---- ambient green/blue mesh on white ---- */
+    .mesh{position:fixed; inset:0; z-index:-2; pointer-events:none; background:var(--white);}
+    .mesh::before,.mesh::after{content:""; position:absolute; inset:-30%; }
+    .mesh::before{
+      background:
+        radial-gradient(48rem 34rem at 12% 4%,  rgba(16,185,129,.13), transparent 62%),
+        radial-gradient(44rem 32rem at 88% 12%, rgba(56,189,248,.14), transparent 62%),
+        radial-gradient(52rem 40rem at 50% 52%, rgba(45,212,191,.075), transparent 66%),
+        radial-gradient(40rem 34rem at 8% 88%,  rgba(56,189,248,.10), transparent 64%),
+        radial-gradient(40rem 30rem at 92% 82%, rgba(16,185,129,.10), transparent 64%);
+      animation:drift 34s ease-in-out infinite alternate;
+    }
+    .mesh::after{
+      background:radial-gradient(60rem 44rem at 68% 30%, rgba(2,132,199,.05), transparent 60%);
+      animation:drift 46s ease-in-out infinite alternate-reverse;
+    }
+    @keyframes drift{ from{transform:translate3d(-1.5%,-1%,0) scale(1)} to{transform:translate3d(2%,1.5%,0) scale(1.06)} }
+
+    .grain{
+      position:fixed; inset:0; z-index:-1; pointer-events:none; opacity:.5;
+      background-image:linear-gradient(rgba(15,40,70,.028) 1px, transparent 1px),
+                       linear-gradient(90deg, rgba(15,40,70,.028) 1px, transparent 1px);
+      background-size:56px 56px;
+      -webkit-mask-image:radial-gradient(ellipse 100% 62% at 50% 32%, #000 20%, transparent 78%);
+              mask-image:radial-gradient(ellipse 100% 62% at 50% 32%, #000 20%, transparent 78%);
+    }
+
+    /* ---- layout ---- */
+    .wrap{max-width:1180px; margin:0 auto; padding:0 26px;}
+    /* grid/flex children default to min-width:auto and refuse to shrink below their
+       content — which pushes wide diagrams and code past the viewport. Opt out. */
+    .hero-grid>*, .cards>*, .glass>*, figure, .svgbox, .tbl-wrap{min-width:0}
+    @media(max-width:560px){ .wrap{padding:0 16px} }
+    section{padding:72px 0 8px; scroll-margin-top:calc(var(--nav-h) + 18px);}
+    section:last-of-type{padding-bottom:40px}
+
+    h1,h2,h3,h4{line-height:1.18; letter-spacing:-.021em; margin:0;}
+    h1{font-size:clamp(2.3rem,5.4vw,3.85rem); font-weight:800; letter-spacing:-.036em;}
+    h2{font-size:clamp(1.62rem,3vw,2.2rem); font-weight:760; letter-spacing:-.028em;}
+    h3{font-size:1.09rem; font-weight:700;}
+    p{margin:.85em 0}
+    a{color:var(--blue); text-decoration:none}
+    a:hover{text-decoration:underline}
+
+    .grad{background:linear-gradient(104deg,var(--green) 0%, #0d9488 42%, var(--blue) 100%);
+          -webkit-background-clip:text; background-clip:text; color:transparent;}
+
+    .eyebrow{
+      display:inline-flex; align-items:center; gap:8px;
+      font-family:var(--mono); font-size:.685rem; font-weight:650;
+      letter-spacing:.15em; text-transform:uppercase; color:var(--green);
+      margin-bottom:14px;
+    }
+    .eyebrow::before{content:""; width:22px; height:2px; border-radius:2px;
+      background:linear-gradient(90deg,var(--green-lt),var(--blue-lt));}
+
+    .lede{font-size:1.045rem; color:var(--muted); max-width:74ch; margin:.7em 0 0;}
+    .sec-head{margin-bottom:30px}
+
+    /* ---- glass ---- */
+    .glass{
+      background:var(--glass);
+      -webkit-backdrop-filter:blur(20px) saturate(180%);
+              backdrop-filter:blur(20px) saturate(180%);
+      border:1px solid var(--glass-brd);
+      border-radius:var(--r-lg);
+      box-shadow:var(--shadow), inset 0 1px 0 rgba(255,255,255,.95);
+      position:relative; overflow:hidden;
+    }
+    .glass::after{
+      content:""; position:absolute; inset:0; border-radius:inherit; pointer-events:none;
+      background:linear-gradient(150deg, rgba(255,255,255,.55) 0%, transparent 34%, transparent 66%, rgba(255,255,255,.24) 100%);
+      opacity:.8;
+    }
+    .glass>*{position:relative; z-index:1}
+    .pad{padding:26px 28px}
+
+    /* ---- nav ---- */
+    nav.top{
+      position:sticky; top:0; z-index:60; height:var(--nav-h);
+      background:rgba(255,255,255,.7);
+      -webkit-backdrop-filter:blur(22px) saturate(180%);
+              backdrop-filter:blur(22px) saturate(180%);
+      border-bottom:1px solid var(--hair);
+    }
+    nav.top .wrap{height:100%; display:flex; align-items:center; gap:20px;}
+    .brand{display:flex; align-items:center; gap:9px; font-weight:800; letter-spacing:-.03em;
+           font-size:1.02rem; color:var(--ink); flex:0 0 auto;}
+    .brand:hover{text-decoration:none}
+    .brand .dot{width:9px;height:9px;border-radius:50%;
+      background:linear-gradient(135deg,var(--green-glow),var(--blue-lt));
+      box-shadow:0 0 0 3px rgba(16,185,129,.16);}
+    .navlinks{
+      display:flex; gap:2px; overflow-x:auto; flex:1 1 auto;
+      scrollbar-width:none; -ms-overflow-style:none; mask-image:linear-gradient(90deg,#000 92%,transparent);
+    }
+    .navlinks::-webkit-scrollbar{display:none}
+    .navlinks a{
+      font-size:.822rem; font-weight:560; color:var(--muted);
+      padding:6px 10px; border-radius:8px; white-space:nowrap; transition:.16s;
+    }
+    .navlinks a:hover{color:var(--ink); background:rgba(16,185,129,.09); text-decoration:none}
+    .navlinks a.on{color:var(--green); background:rgba(16,185,129,.115); font-weight:660}
+    @media(max-width:860px){ .navlinks a{font-size:.79rem; padding:6px 8px} }
+    .nav-cta{
+      flex:0 0 auto; font-size:.79rem; font-weight:680; padding:7px 14px; border-radius:9px;
+      background:linear-gradient(135deg,var(--green) 0%,var(--blue-deep) 100%); color:#fff;
+      box-shadow:0 2px 10px rgba(5,150,105,.28);
+    }
+    .nav-cta:hover{text-decoration:none; filter:brightness(1.07)}
+    @media(max-width:620px){ .nav-cta{display:none} }
+
+    /* ---- hero ---- */
+    header.hero{padding:64px 0 8px; position:relative;}
+    .hero-grid{display:grid; grid-template-columns:1.04fr .96fr; gap:48px; align-items:center;}
+    @media(max-width:940px){ .hero-grid{grid-template-columns:1fr; gap:34px} }
+
+    .pill{
+      display:inline-flex; align-items:center; gap:9px; padding:6px 13px 6px 8px;
+      border-radius:999px; font-size:.775rem; font-weight:600; color:var(--ink-2);
+      background:var(--glass-strong); border:1px solid var(--glass-brd);
+      -webkit-backdrop-filter:blur(14px) saturate(170%); backdrop-filter:blur(14px) saturate(170%);
+      box-shadow:var(--shadow-sm); margin-bottom:20px;
+    }
+    .pill b{
+      font-family:var(--mono); font-size:.72rem; font-weight:700; padding:2px 8px; border-radius:999px;
+      background:linear-gradient(135deg,rgba(16,185,129,.17),rgba(56,189,248,.17));
+      color:var(--green); border:1px solid rgba(16,185,129,.24);
+    }
+    .hero p.sub{font-size:1.1rem; color:var(--muted); max-width:56ch; margin-top:18px}
+
+    .cta-row{display:flex; flex-wrap:wrap; gap:11px; margin-top:26px; align-items:center}
+    .btn{
+      display:inline-flex; align-items:center; gap:8px; font-weight:680; font-size:.9rem;
+      padding:11px 19px; border-radius:12px; transition:.18s; border:1px solid transparent;
+    }
+    .btn-p{background:linear-gradient(135deg,var(--green) 0%,var(--blue-deep) 100%); color:#fff;
+           box-shadow:0 3px 16px rgba(5,150,105,.3);}
+    .btn-p:hover{text-decoration:none; transform:translateY(-1px); box-shadow:0 6px 22px rgba(5,150,105,.38)}
+    .btn-g{background:var(--glass-strong); border-color:var(--glass-brd); color:var(--ink-2);
+      -webkit-backdrop-filter:blur(14px); backdrop-filter:blur(14px); box-shadow:var(--shadow-sm);}
+    .btn-g:hover{text-decoration:none; transform:translateY(-1px); box-shadow:var(--shadow)}
+
+    /* ---- code ---- */
+    code{font-family:var(--mono); font-size:.855em; background:rgba(2,132,199,.075);
+      color:var(--blue-deep); padding:.14em .42em; border-radius:5px;
+      border:1px solid rgba(2,132,199,.11);
+      overflow-wrap:anywhere; word-break:break-word;}
+    pre{
+      margin:16px 0; padding:16px 18px; overflow-x:auto; border-radius:var(--r);
+      background:rgba(248,252,255,.72); border:1px solid var(--hair);
+      -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px);
+      box-shadow:inset 0 1px 0 rgba(255,255,255,.9);
+      font-family:var(--mono); font-size:.828rem; line-height:1.72; color:var(--ink-2);
+    }
+    pre code{background:none; border:none; padding:0; color:inherit; white-space:pre;}
+    .c-cmt{color:var(--faint)}
+    .c-fn{color:var(--green); font-weight:600}
+    .c-str{color:var(--blue-deep)}
+
+    /* ---- tables ---- */
+    .tbl-wrap{overflow-x:auto; border-radius:var(--r); border:1px solid var(--hair);
+      background:rgba(255,255,255,.5); -webkit-backdrop-filter:blur(14px); backdrop-filter:blur(14px);
+      box-shadow:var(--shadow-sm); margin:18px 0;}
+    table{width:100%; border-collapse:collapse; font-size:.885rem; min-width:520px;}
+    th{
+      text-align:left; font-weight:680; font-size:.712rem; letter-spacing:.09em; text-transform:uppercase;
+      color:var(--muted); padding:12px 16px; border-bottom:1px solid var(--hair);
+      background:rgba(240,250,252,.6); white-space:nowrap;
+    }
+    td{padding:11px 16px; border-bottom:1px solid var(--hair-2); vertical-align:top; color:var(--ink-2);}
+    tr:last-child td{border-bottom:none}
+    tbody tr{transition:background .15s}
+    tbody tr:hover{background:rgba(16,185,129,.045)}
+    td code{white-space:nowrap}
+    .num{text-align:right; font-family:var(--mono); font-variant-numeric:tabular-nums;}
+
+    /* ---- status chips ---- */
+    .st{display:inline-flex; align-items:center; gap:5px; font-size:.755rem; font-weight:680;
+        padding:3px 9px; border-radius:999px; white-space:nowrap; font-family:var(--sans);}
+    .st-y{background:rgba(16,185,129,.13); color:var(--green); border:1px solid rgba(16,185,129,.24)}
+    .st-p{background:rgba(245,158,11,.15); color:var(--amber); border:1px solid rgba(245,158,11,.28)}
+    .st-n{background:rgba(190,18,60,.10); color:var(--rose); border:1px solid rgba(190,18,60,.2)}
+    .st-i{background:rgba(2,132,199,.11); color:var(--blue-deep); border:1px solid rgba(2,132,199,.2)}
+    tr.drift{background:repeating-linear-gradient(135deg,rgba(190,18,60,.04) 0 9px,transparent 9px 18px)}
+    tr.drift:hover{background:repeating-linear-gradient(135deg,rgba(190,18,60,.075) 0 9px,transparent 9px 18px)}
+    tr.drift td:first-child{box-shadow:inset 3px 0 0 var(--rose-lt)}
+
+    /* ---- cards ---- */
+    .cards{display:grid; gap:16px; margin-top:22px}
+    .g2{grid-template-columns:repeat(2,1fr)}
+    .g3{grid-template-columns:repeat(3,1fr)}
+    .g4{grid-template-columns:repeat(4,1fr)}
+    @media(max-width:900px){ .g3,.g4{grid-template-columns:repeat(2,1fr)} }
+    @media(max-width:620px){ .g2,.g3,.g4{grid-template-columns:1fr} }
+    .card{padding:20px 22px}
+    .card h3{margin-bottom:7px; display:flex; align-items:center; gap:8px}
+    .card p{margin:0; font-size:.878rem; color:var(--muted); line-height:1.62}
+    .card .big{font-family:var(--mono); font-size:1.72rem; font-weight:750; letter-spacing:-.03em;
+      background:linear-gradient(120deg,var(--green),var(--blue)); -webkit-background-clip:text;
+      background-clip:text; color:transparent; display:block; margin-bottom:2px;}
+
+    .note{
+      border-radius:var(--r); padding:15px 18px; margin:18px 0; font-size:.888rem;
+      background:rgba(255,255,255,.56); border:1px solid var(--glass-brd);
+      -webkit-backdrop-filter:blur(16px) saturate(170%); backdrop-filter:blur(16px) saturate(170%);
+      box-shadow:var(--shadow-sm); color:var(--ink-2);
+    }
+    .note strong{color:var(--ink)}
+    .note.warn{border-left:3px solid var(--amber-lt); background:rgba(255,251,240,.66)}
+    .note.bad{border-left:3px solid var(--rose-lt);  background:rgba(255,245,247,.66)}
+    .note.good{border-left:3px solid var(--green-lt); background:rgba(240,253,248,.66)}
+    .note p:first-child{margin-top:0} .note p:last-child{margin-bottom:0}
+
+    /* ---- figure / diagram ---- */
+    figure{margin:26px 0; padding:24px; border-radius:var(--r-lg);
+      background:var(--glass); border:1px solid var(--glass-brd);
+      -webkit-backdrop-filter:blur(20px) saturate(180%); backdrop-filter:blur(20px) saturate(180%);
+      box-shadow:var(--shadow), inset 0 1px 0 rgba(255,255,255,.95);}
+    /* keep diagram text legible: never upscale past natural size, scroll instead of shrinking */
+    .svgbox{overflow-x:auto; overflow-y:hidden; -webkit-overflow-scrolling:touch;}
+    .svgbox::-webkit-scrollbar{height:6px}
+    .svgbox::-webkit-scrollbar-thumb{background:rgba(15,40,70,.16); border-radius:99px}
+    figure svg{display:block; width:100%; height:auto; margin:0 auto;}
+    figure.wide svg{max-width:900px; min-width:660px;}
+    figure.narrow svg{max-width:470px; min-width:400px;}
+    figcaption{margin-top:14px; font-size:.808rem; color:var(--muted); text-align:center;
+      font-family:var(--mono); letter-spacing:.005em;}
+    @media(max-width:560px){ figure{padding:16px} figcaption{font-size:.76rem} }
+
+    /* ---- module chips ---- */
+    .chips{display:flex; flex-wrap:wrap; gap:6px; margin-top:9px}
+    .chip{font-family:var(--mono); font-size:.756rem; padding:3.5px 9px; border-radius:7px;
+      background:rgba(255,255,255,.66); border:1px solid var(--hair); color:var(--ink-2);
+      transition:.15s; box-shadow:0 1px 2px rgba(9,30,60,.03);}
+    .chip:hover{border-color:rgba(16,185,129,.4); background:rgba(16,185,129,.09); color:var(--green);
+      transform:translateY(-1px);}
+
+    /* ---- footer ---- */
+    footer{margin-top:60px; padding:38px 0 44px; border-top:1px solid var(--hair);
+      background:rgba(255,255,255,.5); -webkit-backdrop-filter:blur(16px); backdrop-filter:blur(16px);}
+    footer .wrap{display:flex; justify-content:space-between; gap:22px; flex-wrap:wrap; align-items:center}
+    footer p{margin:0; font-size:.858rem; color:var(--muted)}
+    .flinks{display:flex; gap:16px; flex-wrap:wrap; font-size:.858rem}
+
+    /* ---- scroll reveal ---- */
+    .rv{opacity:0; transform:translateY(16px); transition:opacity .62s cubic-bezier(.22,.9,.3,1), transform .62s cubic-bezier(.22,.9,.3,1);}
+    .rv.in{opacity:1; transform:none}
+
+    /* ============ diagram animation keyframes ============ */
+    .anim path.flow{stroke-dasharray:5 7; animation:dash 1.9s linear infinite; }
+    @keyframes dash{ to{ stroke-dashoffset:-24 } }
+
+    .anim .pkt{opacity:0}
+    .lit .pkt{animation:pkt 3.1s cubic-bezier(.5,.05,.5,.95) infinite}
+    @keyframes pkt{ 0%{opacity:0} 6%{opacity:1} 88%{opacity:1} 100%{opacity:0} }
+
+    .lit .ring{animation:ring 2.35s ease-out infinite}
+    @keyframes ring{ 0%{r:22; opacity:.75; stroke-width:2.4} 100%{r:44; opacity:0; stroke-width:.4} }
+
+    .lit .tick{animation:tick .5s ease-out both}
+    @keyframes tick{ from{stroke-dashoffset:26; opacity:0} to{stroke-dashoffset:0; opacity:1} }
+
+    .lit .fail{animation:fail 3.1s ease-in-out infinite}
+    @keyframes fail{ 0%,58%{opacity:0} 66%,84%{opacity:1} 100%{opacity:0} }
+
+    .bar-fill{transform-box:fill-box; transform-origin:left center; transform:scaleX(0);
+              transition:transform 1.5s cubic-bezier(.22,.9,.3,1)}
+    .lit .bar-fill{transform:scaleX(1)}
+
+    .peel{opacity:.62}
+    .lit .peel{animation:peel 5.4s ease-in-out infinite}
+    @keyframes peel{ 0%,42%{opacity:.72; transform:translateX(0)} 74%,100%{opacity:.34; transform:translateX(11px)} }
+
+    .cnt{font-family:var(--mono); font-variant-numeric:tabular-nums}
+
+    @media (prefers-reduced-motion: reduce){
+      html{scroll-behavior:auto}
+      .mesh::before,.mesh::after{animation:none}
+      .anim path.flow{animation:none; stroke-dasharray:none}
+      .lit .pkt,.lit .ring,.lit .fail,.lit .peel,.lit .tick{animation:none}
+      .pkt{opacity:1} .ring{opacity:0} .fail{opacity:.85} .peel{opacity:.62}
+      .rv{opacity:1; transform:none; transition:none}
+      .bar-fill{transition:none; transform:scaleX(1)}
+    }
+  </style>
+<style>
+.doc{max-width:860px;margin:0 auto;padding:120px 22px 80px;position:relative;z-index:2}
+.doc h1{font-size:2.2rem;margin:0 0 .4em}.doc h2{margin-top:2em}.doc h3{margin-top:1.6em}
+.doc table{border-collapse:collapse;width:100%;display:block;overflow-x:auto;font-size:.9rem;margin:1em 0}
+.doc th,.doc td{border:1px solid var(--line,#ddd);padding:6px 10px;text-align:left;vertical-align:top}
+.doc pre{overflow-x:auto}.doc img{max-width:100%}
+.doc p,.doc li{line-height:1.65}
+.doc figure.viz{margin:1.6em 0;padding:0}.doc figure.viz img{display:block;width:100%;border:1px solid #d8dde6;border-radius:14px;background:#fff}
+.doc figure.viz figcaption{font-size:.85rem;color:#5b6475;margin-top:.5em}
+.doc .crumb{font-size:.9rem;margin-bottom:1.2em}
+.doc td code{white-space:normal;overflow-wrap:anywhere}
+</style>
+</head><body>
+<div class="mesh"></div><div class="grain"></div>
+<nav class="top"><div class="wrap">
+<a class="brand" href="../../"><span class="dot"></span>100xPrism</a>
+<div class="navlinks"><a href="../../">100xPrism</a><a href="../../factory/" class="on">Factory</a><a href="../../ledger/">prism-ledger</a></div>
+<a class="nav-cta" href="https://github.com/rajitsaha/100xprism-factory">GitHub ↗</a>
+</div></nav>
+<main class="doc">
+<p class="crumb"><a href="../../factory/">← 100xPrism Factory</a></p>
+<h1 id="factory-runbook">Factory runbook</h1>
+<p>This runbook takes one feature from intake to a verified staging release and a recovery drill, using the commands Factory ships. The <a href="https://github.com/rajitsaha/100xprism-factory/blob/main/docs/DESIGN.md">design specification</a> defines the behavior and the <a href="https://github.com/rajitsaha/100xprism-factory/blob/main/docs/ARCHITECTURE.md">architecture</a> defines the boundaries. Every command prints one JSON object on stdout and diagnostics on stderr. Exit codes are 0 ok, 2 invalid input, 3 conflict, 4 not found, and 1 unexpected.</p>
+<h2 id="1-install">1 · Install</h2>
+<p>Prerequisites: macOS or Linux, Python 3.11+, Git, the GitHub CLI (<code>gh auth login</code>), Claude Code, <a href="../../">100xPrism</a> (Node.js 18+, for <code>100xprism init</code>), and a running Docker Engine. Workers run inside an OS sandbox, Seatbelt on macOS or bubblewrap on Linux (<code>apt install bubblewrap</code>).</p>
+<pre class="highlight"><code class="language-bash">cd ~                                 # once per machine, from your home folder
+npm install -g 100xprism-factory@latest   # or: pipx install 100xprism-factory
+100xprism-factory install --database sqlite   # /factory skill + SQLite schema; also installs the latest 100xprism and prism-ledger
+export PATH="$HOME/.local/bin:$PATH"  # put this in your shell profile
+prism-ledger collect                 # sets up and loads the ledger database
+cd /path/to/project &amp;&amp; 100xprism init
+100xprism-factory doctor --repo . --json</code></pre>
+<p>Each release is published under the same version in three places.</p>
+<table>
+<thead>
+<tr>
+<th>Channel</th>
+<th>Install</th>
+<th>What you get</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>PyPI</td>
+<td><code>pipx install 100xprism-factory</code> or <code>uv tool install 100xprism-factory</code></td>
+<td>The CLI in its own environment. Add the PostgreSQL driver with <code>'100xprism-factory[postgres]'</code>. Both put the command in <code>~/.local/bin</code>; if that is not on <code>PATH</code>, run <code>uv tool update-shell</code> or <code>pipx ensurepath</code> and open a new terminal. <code>100xprism-factory install</code> reports it in <code>tools</code> when it is missing. <code>npx</code> installs nothing, so the skill cannot find the CLI after <code>npx 100xprism-factory install</code>: use <code>npm install -g</code> instead. With <code>pip install --user</code>, add the folder that <code>python3 -m site --user-base</code> prints, plus <code>/bin</code>, to <code>PATH</code>. <code>100xprism-factory install</code> reports the right fix in <code>tools</code> when the CLI is not on <code>PATH</code>.</td>
+</tr>
+<tr>
+<td>npm</td>
+<td><code>npm install -g 100xprism-factory</code></td>
+<td>A launcher that runs the matching PyPI version through <code>uvx</code>, or <code>pipx run</code> when uv is absent. It needs one of them on <code>PATH</code>. <code>npx 100xprism-factory doctor</code> works for one-off commands, but the <code>/factory</code> skill calls <code>100xprism-factory</code> by name, so install it globally before <code>100xprism-factory install</code>. Set <code>PRISM_FACTORY_CLI</code> to an installed executable to bypass the runners.</td>
+</tr>
+<tr>
+<td>GHCR</td>
+<td><code>docker run --rm ghcr.io/rajitsaha/100xprism-factory:&lt;version&gt; --version</code></td>
+<td>The CLI with Git, for scripted checks. The image has no Claude Code, GitHub CLI, or Docker Engine, and a container cannot apply the host's worker sandbox, so run epics from a host install.</td>
+</tr>
+</tbody>
+</table>
+<p>Maintainers publish all three by pushing a <code>vX.Y.Z</code> tag that matches the version in <code>pyproject.toml</code>, <code>package.json</code>, and <code>prism_factory.__version__</code>. The <a href="https://github.com/rajitsaha/100xprism-factory/blob/main/.github/workflows/release.yml">release workflow</a> publishes to PyPI first and stops if that fails. <a href="https://github.com/rajitsaha/100xprism-factory/blob/main/RELEASING.md">RELEASING.md</a> has the full steps, and <a href="https://github.com/rajitsaha/100xprism-factory/blob/main/CHANGELOG.md">CHANGELOG.md</a> lists what each version changed.</p>
+<p>To run an unreleased revision, install from a checkout of this repo with <code>pipx install .</code>. If <code>pipx</code> is not installed, use one of these instead. Each puts <code>100xprism-factory</code> in an isolated environment; the rest of the steps are unchanged.</p>
+<table>
+<thead>
+<tr>
+<th>Tool</th>
+<th>Install from the checkout</th>
+<th>Add the PostgreSQL extra</th>
+<th>Upgrade after pulling</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>pipx</td>
+<td><code>pipx install .</code></td>
+<td><code>pipx install --force '.[postgres]'</code></td>
+<td><code>pipx install --force .</code></td>
+</tr>
+<tr>
+<td>uv</td>
+<td><code>uv tool install .</code></td>
+<td><code>uv tool install --reinstall '.[postgres]'</code></td>
+<td><code>uv tool install --reinstall .</code></td>
+</tr>
+<tr>
+<td>venv + pip</td>
+<td><code>python3.11 -m venv ~/.venvs/factory &amp;&amp; ~/.venvs/factory/bin/pip install .</code></td>
+<td><code>~/.venvs/factory/bin/pip install '.[postgres]'</code></td>
+<td><code>~/.venvs/factory/bin/pip install .</code></td>
+</tr>
+</tbody>
+</table>
+<p>If you installed the PostgreSQL extra, upgrade with <code>'.[postgres]'</code> in place of <code>.</code>, or the driver is dropped. uv needs <code>--reinstall</code>, not <code>--force</code>, to rebuild after a pull, because the package version does not change between commits. For the venv, use any Python 3.11+ interpreter.</p>
+<p><code>uv tool</code> links the executable into <code>~/.local/bin</code> by default (<code>uv tool dir --bin</code> shows where), and <code>uv tool update-shell</code> adds that directory to <code>PATH</code>. With a plain venv, link the executable yourself (<code>mkdir -p ~/.local/bin &amp;&amp; ln -s ~/.venvs/factory/bin/100xprism-factory ~/.local/bin/</code>, with <code>~/.local/bin</code> on <code>PATH</code>) or call it by its full path. From 0.1.1, <code>python -m prism_factory</code> also runs the CLI from any environment it is installed in. To get pipx itself, run <code>brew install pipx</code> (macOS) or <code>apt install pipx</code> (Debian/Ubuntu), then <code>pipx ensurepath</code>. After an upgrade, run <code>100xprism-factory install</code> again to refresh the skill and apply new migrations.</p>
+<p>PostgreSQL is optional. Install the extra (see the table above), then run one of these:</p>
+<pre class="highlight"><code class="language-bash">100xprism-factory install --database postgres                         # Factory-managed Compose service
+FACTORY_DATABASE_URL=postgresql://… 100xprism-factory install --database postgres   # a configured server</code></pre>
+<p><strong>Supabase.</strong> Use the Session pooler URL (Supabase &gt; Connect &gt; Session pooler), with <code>sslmode=require</code> and a URL-encoded password. The direct <code>db.&lt;ref&gt;.supabase.co</code> host only works on IPv6 networks. Export the variable in your shell profile so later commands reach the same server:</p>
+<pre class="highlight"><code class="language-bash">uv tool install --upgrade '100xprism-factory[postgres]'
+export FACTORY_DATABASE_URL='postgresql://postgres.&lt;ref&gt;:&lt;password&gt;@aws-0-&lt;region&gt;.pooler.supabase.com:5432/postgres?sslmode=require'
+100xprism-factory install --database postgres</code></pre>
+<p>To keep Factory on SQLite and send only long-term history to Supabase, configure prism-ledger instead (<code>PRISM_LEDGER_DATABASE_URL</code> in <code>~/.config/prism-ledger/.env</code>, then <code>prism-ledger collect</code>). See the <a href="../../ledger/">prism-ledger README</a>.</p>
+<h2 id="2-intake-and-the-plan">2 · Intake and the plan</h2>
+<p>In Claude Code, run <code>/factory &lt;feature request&gt;</code>. The skill interviews you and saves a draft. The equivalent CLI commands follow.</p>
+<pre class="highlight"><code class="language-bash">100xprism-factory intake --repo . --stdin --json &lt;&lt;&lt; "Show whether card payments are available"
+100xprism-factory plan draft --repo . --stdin --confirm-repo github.com/&lt;owner&gt;/&lt;repo&gt; &lt; draft.json
+100xprism-factory plan publish EPIC-1 --repo .     # opens the plan PR (.factory/plans/EPIC-1.json)
+# A human reviews and merges the plan PR.
+100xprism-factory plan sync EPIC-1 --repo .        # verifies the merged artifact and creates one issue per task</code></pre>
+<p>A draft can pin a <code>policy</code> with these keys: <code>max_parallel</code>, <code>fix_budget</code>, <code>conflict_budget</code>, <code>required_checks</code>, <code>regression_checks</code>, <code>check_app</code>, <code>merge</code>, and <code>merge_sensitive_paths</code>. <code>merge</code> decides who merges a green task PR: <code>human</code>, <code>auto</code>, or <code>decide</code> (the default for new drafts). See <a href="#who-merges">Who merges</a>.</p>
+<h2 id="3-build">3 · Build</h2>
+<p>Workers authenticate with <code>CLAUDE_CODE_OAUTH_TOKEN</code> (from <code>claude setup-token</code>) or <code>ANTHROPIC_API_KEY</code>. Each session gets a private Claude config directory inside its inbox, so your <code>~/.claude</code> is never writable to it, and a private 0700 temp directory (<code>TMPDIR</code> and <code>CLAUDE_CODE_TMPDIR</code>) that is removed when the session exits. The sandbox protects your home directory, where package managers keep their caches by default, so Factory points the npm, yarn, uv, pip, and Go caches and <code>XDG_CACHE_HOME</code> at a writable directory. A worker's caches live in its task clone (<code>.git/factory-cache</code>), are kept across that task's attempts, and are removed with the clone. A reviewer's caches live in its temp directory. A session that exits without a handoff is settled on the next tick. A worker's task is requeued, and a reviewer is relaunched. A second such exit in a row blocks the task until you run <code>task retry</code> or <code>task cancel</code>.</p>
+<pre class="highlight"><code class="language-bash">100xprism-factory run EPIC-1 --repo . --interval 30          # reconcile, advance gates, and schedule until verified
+100xprism-factory dashboard EPIC-1 --repo .                  # loopback URL with a one-time token
+100xprism-factory status EPIC-1 --repo .                     # the same snapshot as JSON</code></pre>
+<p><code>run</code> prints one line per tick: task counts by state, then launches, state changes, accepted handoffs, and holds. Stop it with Ctrl-C (it prints <code>run_stopped</code> and the task states). Running sessions keep going in their own process groups, and the next <code>run</code> picks them up. Don't stop the controller by killing its whole process tree, because that also stops the sessions it started.</p>
+<p>A session whose <code>session.log</code> has not grown for 20 minutes, as observed by the running controller, is idle. Factory measures this on a monotonic clock, so time a Mac spends asleep never counts, and a restarted controller starts each session's count again. Factory stops an idle session (SIGTERM, then SIGKILL to its process group) and records <code>session.idle_timeout</code>. Then it handles the session like one that exited without a handoff. A worker's task is requeued, and the task is blocked if the previous attempt also ended without a handoff or timed out. A reviewer is relaunched on the same attempt. A session whose handoff is waiting to be accepted is left alone, and a handoff written while the session is being stopped is still accepted. Change the limit with <code>run --idle-minutes N</code> (at least 2), or turn it off with <code>--idle-minutes 0</code>. Tool calls such as a full test run write nothing until they finish, so keep the limit well above your longest one. Sessions launched by a Factory older than the iTerm2 viewer change wrote their log only at exit. Let those finish, or use <code>--idle-minutes 0</code>, before you run a newer controller over them. The hard limit per session still applies. It is one hour by default; change it with <code>run --session-minutes N</code> (5 to 480) when a task's own test suites need longer. Your Claude login must stay valid for that long plus five minutes, or launches are held until you refresh it.</p>
+<p>On a Mac with iTerm2 installed, each worker and reviewer opens in its own iTerm2 window by default (<code>--launcher auto</code>). The window is named after the task, role, and invocation, and Factory closes it when the session ends. Elsewhere sessions run headless. Pick one explicitly with <code>--launcher iterm</code> or <code>--launcher headless</code>, or set <code>FACTORY_LAUNCHER=headless</code> (or <code>iterm</code>) to change what <code>auto</code> picks. The window shows the session's messages, tool calls, results, and final cost as they happen. The session itself runs the same way as with the <code>headless</code> launcher, and the window only reads its <code>session.log</code> (Claude Code <code>stream-json</code> events). Closing a window does not stop its session. The viewer exits 60 seconds after its session ends, and iTerm2 closes the window if the profile's "After a session ends" setting is "Close" (the default). To keep the controller in a window too, start <code>run</code> from a new iTerm2 window:</p>
+<pre class="highlight"><code class="language-bash">osascript -e 'tell application "iTerm" to create window with default profile command "/bin/sh -c \"cd /path/to/project &amp;&amp; 100xprism-factory run EPIC-1 --repo . --interval 30; exec $SHELL\""'</code></pre>
+<p>Token usage and cost come from the final <code>result</code> line Claude Code prints when a session ends. After Factory accepts a handoff, it gives the session up to 90 seconds to finish its last turn and exit by itself, so that line is written. The tick goes on meanwhile, and the session shows <code>session.awaiting_exit</code>. A session still running after 90 seconds is stopped. Pausing, cancelling, or an idle timeout stops a session at once. When a session is stopped before its <code>result</code> line, Factory still records the exact input and cache tokens from the per-message usage in <code>session.log</code> (<code>usage.partial</code>). The record stays partial, because output tokens and cost are only reported in that last line.</p>
+<p>A session that cannot start blocks its task with the reason, and the run continues with other tasks. The reason is <code>session_failed_to_start</code>, or <code>sandbox_self_test_failed</code> when the OS sandbox does not enforce its policy. Fix the cause, then run <code>task retry</code>. A missing or expiring Claude login is different. Factory checks it before it reserves an attempt, schedules a fix, or launches a reviewer, so nothing changes: no attempt is used, no fix budget is spent, and no fix notes are lost. Each tick reports <code>launches held: claude_login_…</code> and keeps the leases of attempts waiting for review. The run continues by itself once you run <code>claude</code> and <code>/login</code>. If a session starts but cannot be recorded, Factory stops it. On every launch failure, Factory removes the carried login, the session's temp directory, and a reviewer's checkout. Once a session is recorded, a failure to open its window never affects it.</p>
+<p><code>session.log</code> is the session's full transcript, including the output of every command it ran and every file it read. The window shows that transcript, after redacting known token formats and stripping terminal control characters. Treat inboxes and the iTerm2 scrollback as sensitive.</p>
+<p>Each task runs in its own <code>git clone --shared</code> working copy with a sandboxed worker, and an independent reviewer gets a fresh checkout of the exact head. Factory publishes only a locally checked head and keeps review evidence (bound to the head) apart from CI evidence (bound to the merge candidate). A failed check is repaired within the fix budget. A PR that conflicts with its target (usually because another task merged first) gets a worker that merges the target tip, resolves the conflicts, and reruns the full test suite. Factory publishes the result only if those checks pass, then gets a fresh review and CI. Conflict resolutions draw on <code>conflict_budget</code> (5 per task by default), not <code>fix_budget</code>, and do not count as churn in the merge decision. A task becomes <code>verified</code> only after the approved head is merged into the target, by Factory or by a human, and regression passes on the merged SHA. It also needs passing evidence for every acceptance check its approved requirements name: a worker's local check or an owner's recorded result (<code>task accept … --owner &lt;you&gt;</code>, needed for every <code>human_review</code> check), on the approved head or the merged SHA. Otherwise it is blocked with <code>acceptance_incomplete</code>. Approving a plan revision that changes a task's requirements or acceptance checks blocks that task with <code>plan_revision_changed</code>, even if it was verified. <code>plan sync</code> stops its running sessions (otherwise the next controller tick does), and the hold lifts only through the owner's <code>task retry</code>. Its dependents and staging stay held until it is verified again. Evidence recorded under the older revision is kept but no longer counts.</p>
+<p>Owner controls:</p>
+<pre class="highlight"><code class="language-bash">100xprism-factory task pause TASK-3 --repo .
+100xprism-factory task resume TASK-3 --repo .
+100xprism-factory task retry TASK-3 --repo . --owner &lt;you&gt;        # a blocked task (fix budget exhausted, failed regression)
+100xprism-factory task accept TASK-3 --check &lt;id&gt; --repo . --owner &lt;you&gt; [--fail] [--url …]   # record an acceptance result
+100xprism-factory task cancel TASK-3 --repo . --reason "…" [--successor TASK-9]
+100xprism-factory task merge-mode TASK-3 auto --repo .        # auto | human | decide | policy</code></pre>
+<p>You can run these from another terminal while <code>run</code> is going. The running controller holds the repo lock, so the command saves an owner request and prints <code>owner_action_submitted</code> with its <code>request_id</code>. The controller applies pending requests in order, under its lock, at the start of its next tick, and the tick line shows <code>owner pause TASK-3 applied</code> (or <code>refused</code>, with the reason saved on the request). A request that hits a GitHub timeout or a missing Claude login stays pending and is tried again on the next tick. Later requests for the same task wait behind it (<code>deferred</code>, <code>behind_deferred_request</code>), so they still apply in the order you sent them. A resume is applied once the task leaves <code>paused</code>; if a follow-up step then fails (for example, starting the reviewer), the result shows it as <code>held</code> and the controller retries that step.</p>
+<p><code>task accept --fail</code> records that a check failed on the current head. Your latest result for a check decides it: a worker's later claim that the same check passed does not override your fail. Only your own later <code>task accept</code> without <code>--fail</code> clears it, or a new head that you or the worker publish.</p>
+<p>When you resume a task that was paused during review, or whose PR head changed during the pause, Factory starts a new attempt that owns the review. It moves the task clone to the PR's current head and launches a reviewer pinned to that SHA. Review evidence for the old head stays stale, and Factory never republishes the old head.</p>
+<h3 id="who-merges">Who merges</h3>
+<p>Once review, the local check, and CI pass on the exact head and its merge candidate, the task reaches <code>awaiting_human_merge</code> and Factory decides who merges it. With <code>auto</code>, Factory squash-merges it (<code>gh pr merge --squash --admin --match-head-commit &lt;head&gt;</code>). With <code>human</code>, the PR waits for you. With <code>decide</code>, Factory merges only a low-risk head. It leaves the PR for you when the diff touches sensitive paths (the sandbox, credentials, the runner, gates, plan approval, migrations, CI workflows, or dependency manifests, plus your <code>merge_sensitive_paths</code>), leaves the task's planned <code>paths</code>, is larger than 400 lines or 10 files, or needed fixes or a retry. It also leaves it when the reviewer left any finding or did not rate the merge risk <code>low</code>, or when no CI check passed. Some gates hold in every mode. GitHub must report the PR mergeable, with CI on a candidate built from the target's current tip. No human may have requested changes, and no important review finding may be open. The diff may not change <code>.github/workflows</code> or <code>.github/actions</code>. Every <code>human_review</code> acceptance check needs your <code>task accept</code> on that head. No plan revision may be pending.</p>
+<p>When Factory leaves a PR for you, the tick prints <code>needs your merge: TASK-n · &lt;reasons&gt;</code>, and the dashboard and a PR comment show the same reasons. Merge it yourself, or run <code>task merge-mode TASK-n auto</code> and Factory merges it on the next tick. <code>task merge-mode TASK-n policy</code> returns the task to the plan's policy. Factory merges at most one PR per epic per tick, so the other open PRs rerun CI against the new target first. Either way, regression on the merged SHA still decides <code>verified</code>. <code>--admin</code> needs a token that can administer the repo. Without one, GitHub refuses the merge, and the PR waits for you with GitHub's reason.</p>
+<p>If a merge lands on a head Factory approved but the target moved first, the task blocks with <code>unverified_merge</code>. Once you have checked the merged commit, <code>task accept-merge TASK-n --owner &lt;you&gt;</code> records your acceptance, and regression on the merged commit still decides <code>verified</code>. An owner retry of a task blocked on a merge conflict (<code>task retry</code>) gives the worker the same resolution brief as an automatic conflict fix: merge the target tip, then run the full test suite.</p>
+<h2 id="4-stage-drill-and-clean-up">4 · Stage, drill, and clean up</h2>
+<p>Write an approved release policy, for example:</p>
+<pre class="highlight"><code class="language-json">{"target": "staging", "health_endpoint": "http://127.0.0.1:{port}/health", "max_error_rate": 0.2,
+ "sample_floor": 5, "sample_interval": 1, "alert_destination": "file:/var/log/factory/alerts.jsonl",
+ "receipt_criteria": "alert line present in the sink", "recovery": "rollback_to_baseline",
+ "approved_by": "release-owner", "approved_at": "2026-11-30T12:00:00Z", "valid_for_seconds": 86400,
+ "base_image": "postgres:16-alpine", "port": 18080}</code></pre>
+<pre class="highlight"><code class="language-bash">100xprism-factory release baseline EPIC-1 --repo . --policy policy.json --sha &lt;prior eligible commit&gt;
+100xprism-factory release drill EPIC-1 --repo . --policy policy.json    # breach → alert receipt → restore baseline
+100xprism-factory release stage EPIC-1 --repo . --policy policy.json    # a verified release also runs REL-02 cleanup
+100xprism-factory release status EPIC-1 --repo .
+100xprism-factory cleanup EPIC-1 --repo .                               # REL-02 after a verified release
+100xprism-factory cleanup --task TASK-9 --repo .                        # owner cleanup of a cancelled or abandoned task</code></pre>
+<p>The built-in <code>DockerProvider</code> deploys one image per pinned SHA to a local container. It records the deployment, the measured breach, the alert receipt (verified by re-reading the sink), the restored baseline digest, and fresh samples. Registering the deployment with protected CI belongs in the target repo's workflow, in a protected <code>staging</code> environment. Production promotion follows only after the staging drill passes.</p>
+<h2 id="5-keep-cost-history-prism-ledger">5 · Keep cost history (prism-ledger)</h2>
+<p>Factory's history lives in <code>~/.local/state/100xprism-factory/factory.sqlite3</code>. To keep it after cleanup and across machines, copy it to Postgres with <a href="../../ledger/">prism-ledger</a>:</p>
+<pre class="highlight"><code class="language-bash">cd prism-ledger
+echo 'PRISM_LEDGER_DATABASE_URL=postgresql://…?sslmode=require' &gt; ~/.config/prism-ledger/.env
+chmod 600 ~/.config/prism-ledger/.env
+uv run prism-ledger collect        # first copy; safe to repeat
+./launchd/install.sh               # hourly snapshot + collect on macOS
+uv run prism-ledger dashboard      # http://127.0.0.1:8766/</code></pre>
+<p>To count the sessions that drove Factory before it recorded them, preview and then record them from this machine's Claude Code and Codex transcripts. It is safe to repeat, and the next collection carries the rows to the ledger:</p>
+<pre class="highlight"><code class="language-bash">100xprism-factory usage orchestration --dry-run   # what would be recorded
+100xprism-factory usage orchestration             # record it (--since YYYY-MM-DD to limit)</code></pre>
+<p>Check <code>ledger.runs</code> for the last collection's status. Daily SQLite snapshots are kept in <code>~/.local/share/prism-ledger/backups/</code>.</p>
+<h2 id="development-mode">Development mode</h2>
+<p>From a checkout, <code>/factory-dev</code> (or <code>python3 scripts/dev_factory.py …</code>) runs this source with a separate per-checkout store under <code>&lt;state root&gt;/dev/&lt;checkout key&gt;/</code>. Development mode accepts only local intake and draft actions.</p>
+</main>
+</body></html>

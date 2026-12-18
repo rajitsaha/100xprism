@@ -547,6 +547,20 @@
     <p class="lede">Works on macOS, Linux and WSL. Native Windows is partially supported — see the <a href="#support">support matrix</a>.</p>
   </div>
 
+  <h3>Prerequisites</h3>
+  <div class="tbl-wrap"><table>
+    <thead><tr><th>Need</th><th>Why</th><th>Get it</th></tr></thead>
+    <tbody>
+      <tr><td>Node.js 18+ and npm</td><td>The installer</td><td><code>brew install node</code></td></tr>
+      <tr><td>Git</td><td>The toolkit lives in a clone at <code>~/100xprism</code></td><td><code>brew install git</code></td></tr>
+      <tr><td>Python 3.10+</td><td>Token-usage collection</td><td><code>brew install python</code></td></tr>
+      <tr><td>Bun</td><td>Only for the optional claude-mem plugin</td><td><code>brew install oven-sh/bun/bun</code></td></tr>
+      <tr><td>An AI coding tool</td><td>Claude Code, Cursor, Codex, Pi or Hermes</td><td></td></tr>
+    </tbody>
+  </table></div>
+  <p>On macOS with Homebrew, <code>100xprism install</code> offers to install anything missing. A missing prerequisite never aborts the install.</p>
+
+  <h3 style="margin-top:26px">Install</h3>
   <div class="cards g2">
     <div class="glass card">
       <h3>npm — any platform</h3>
@@ -597,16 +611,19 @@ rajitsaha/100xprism/main/get.sh | bash</code></pre>
     <p><strong>There is no <code>100xprism pack</code> subcommand.</strong> Packs are installed through the <code>/pack</code> skill inside your AI tool, using <code>add</code> and <code>remove</code> — not through the CLI. See <a href="#packs">Skill packs</a>.</p>
   </div>
 
-  <h3 style="margin-top:30px">Keeping up to date</h3>
-  <pre><code>100xprism update                    <span class="c-cmt"># pull latest, then reconcile skills + plugins</span>
-100xprism update --plugins-only     <span class="c-cmt"># refresh plugins only</span>
-100xprism update --no-slim          <span class="c-cmt"># skip the one-time always-on index slim</span>
-100xprism slim --dry-run            <span class="c-cmt"># preview what slimming would change</span>
-100xprism audit --fix               <span class="c-cmt"># repair drift: dead hook paths, v1 leftovers, missing catalog</span>
-npm install -g 100xprism@latest     <span class="c-cmt"># upgrade the launcher itself</span></code></pre>
+  <h3 style="margin-top:30px">Update</h3>
+  <pre><code>100xprism check                     <span class="c-cmt"># is a newer version available?</span>
+npm install -g 100xprism@latest     <span class="c-cmt"># the launcher</span>
+100xprism update                    <span class="c-cmt"># pull workflows; add, update and remove generated files everywhere you ran init</span>
+~/100xprism/update.sh --yes         <span class="c-cmt"># the same, in a script or non-interactive shell</span></code></pre>
+  <p>Restart your AI tool afterwards. <code>update</code> is <strong>fully reconciling</strong>: it adds newly shipped modules and plugins, updates changed ones, and removes ones deleted or merged upstream, in <code>~/.claude</code> and in every project listed in <code>~/.100xprism/tracked-projects</code>. <strong>Nothing is removed without proof that 100xprism wrote it</strong>: a generated marker, a manifest entry, a managed <code>/100xprism/hooks/</code> path, or the exact header of a known v1 file. Removed project files are copied to <code>~/.100xprism/removed-artifacts/</code> first.</p>
 
-  <p><code>install</code> and <code>update</code> are <strong>fully reconciling</strong>, not append-only. Every run <strong>adds</strong> newly shipped skills, slash commands and curated plugins; <strong>updates</strong> changed ones in place; and <strong>removes</strong> those deleted or merged upstream. Your own hand-authored skills and commands, and any plugins you enabled yourself, are never touched.</p>
-  <p><strong>Nothing is removed without proof that 100xprism wrote it</strong>: a generated marker, a manifest entry, a managed <code>/100xprism/hooks/</code> path, or the exact header of a known v1 file. Upgrading through npm only drops hooks that point into the package being replaced — skills, packs and your startup hooks survive an upgrade.</p>
+  <h3 style="margin-top:26px">Uninstall</h3>
+  <pre><code>100xprism uninstall                 <span class="c-cmt"># skills, aliases, hooks, catalog, links; keeps your data</span>
+100xprism uninstall --projects      <span class="c-cmt"># …and generated files in every tracked project</span>
+100xprism uninstall --purge         <span class="c-cmt"># …and all of ~/.100xprism, including token history</span>
+npm rm -g 100xprism                 <span class="c-cmt"># last: npm's own hook only cleans up a little</span></code></pre>
+  <p>Your own skills, commands, hooks, settings and a hand-written <code>AGENTS.md</code> are never touched.</p>
 
   <h3 style="margin-top:26px">Multi-project setup</h3>
   <pre><code><span class="c-cmt"># every repo under ~/projects</span>
@@ -1240,13 +1257,15 @@ cp ~/100xprism/github-actions/release.yml .github/workflows/release.yml</code></
 npm install -g 100xprism-factory@latest        <span class="c-cmt"># once per machine</span>
 100xprism-factory install --database sqlite    <span class="c-cmt"># also installs the latest 100xprism + prism-ledger</span>
 export PATH="$HOME/.local/bin:$PATH"           <span class="c-cmt"># add to ~/.zshrc so prism-ledger is found</span>
-prism-ledger collect                           <span class="c-cmt"># sets up the ledger database; safe to repeat</span>
+prism-ledger service status                    <span class="c-cmt"># scanner and dashboard running</span>
 100xprism-factory dashboard --open             <span class="c-cmt"># spend by day, model and task</span></code></pre>
-  <p style="font-size:.9rem;color:var(--muted)"><strong>Keep history on Supabase.</strong> Save your Supabase <em>Session pooler</em> URL (Supabase › Connect › Session pooler) for prism-ledger, then collect. URL-encode <code>@</code>, <code>:</code> or <code>/</code> in the password. To run Factory itself on Supabase, see the <a href="factory/#remote-data-on-supabase-optional">Factory README</a>.</p>
+  <p style="font-size:.9rem;color:var(--muted)"><strong>Keep history on Supabase.</strong> Save your Supabase <em>Session pooler</em> URL (Supabase › Connect › Session pooler) for prism-ledger, create the schema, then collect. URL-encode <code>@</code>, <code>:</code> or <code>/</code> in the password. To run Factory itself on Supabase, see <a href="factory/configuration/#remote-data-on-supabase-optional">Factory configuration</a>.</p>
   <pre><code>mkdir -p ~/.config/prism-ledger
 echo 'PRISM_LEDGER_DATABASE_URL=postgresql://…' &gt; ~/.config/prism-ledger/.env
 chmod 600 ~/.config/prism-ledger/.env
-prism-ledger collect                           <span class="c-cmt"># creates schema ledger on first run</span></code></pre>
+prism-ledger migrate                           <span class="c-cmt"># creates schema ledger</span>
+prism-ledger collect                           <span class="c-cmt"># first upload; safe to repeat</span>
+prism-ledger service install                   <span class="c-cmt"># adds the hourly collection</span></code></pre>
   <div class="note good">
     <p><strong>Model-rate catalog refresh.</strong> The v3.5 catalog is dated Oct 11, 2026 and updates model-price mappings, including rates previously assigned to an older Opus tier. Cost figures remain list-price estimates; the impact of the update depends on each installation’s model mix.</p>
   </div>
@@ -1436,25 +1455,32 @@ prism-ledger collect                           <span class="c-cmt"># creates sch
     <h2>Troubleshooting</h2>
   </div>
 
+  <p>Start with these:</p>
+  <pre><code>100xprism audit          <span class="c-cmt"># standing context, dead hooks, drift</span>
+100xprism audit --fix    <span class="c-cmt"># repair dead hook paths, v1 leftovers, a missing catalog</span>
+100xprism check          <span class="c-cmt"># installed vs latest version</span></code></pre>
+
   <div class="tbl-wrap"><table>
-    <thead><tr><th>Problem</th><th>Solution</th></tr></thead>
+    <thead><tr><th>Symptom</th><th>Fix</th></tr></thead>
     <tbody>
-      <tr><td><code>command not found: 100xprism</code></td><td>Reinstall or reshim your package manager — <code>npm install -g 100xprism &amp;&amp; mise reshim node</code> if you use mise</td></tr>
-      <tr><td>Slash command not recognised in Claude Code</td><td>Restart the session — modules load at startup</td></tr>
-      <tr><td>Modules not updating after <code>100xprism update</code></td><td>Restart your Claude Code session to pick up new modules</td></tr>
-      <tr><td><code>source: no such file: ~/100xprism/shell/aliases.sh</code></td><td>Legacy shell startup entry — run <code>100xprism uninstall</code>, or remove the <code>source</code> line from your rc file</td></tr>
-      <tr><td><code>SessionStart:startup</code> hook error</td><td>Legacy Claude startup hook — run <code>100xprism install</code>, or remove the 100xprism <code>SessionStart</code> hook from <code>~/.claude/settings.json</code></td></tr>
-      <tr><td>Codex skill not appearing</td><td>Restart Codex, run <code>/skills</code>, and verify <code>.agents/skills/&lt;slug&gt;/SKILL.md</code> exists</td></tr>
-      <tr><td>Codex hook not running</td><td>Run <code>/hooks</code> in Codex and trust the generated hook definition</td></tr>
-      <tr><td><code>/gate</code> fails at the Docker step</td><td>The Docker gate runs when a <code>Dockerfile</code> exists — start Docker Desktop</td></tr>
-      <tr><td><code>install</code> refuses: <code>~/100xprism</code> has local changes</td><td>Keep them with <code>git -C ~/100xprism stash -u</code> (restore later with <code>stash pop</code>), or discard them with the command install prints, then rerun. Don't <code>rm -rf</code> the clone</td></tr>
-      <tr><td><code>install</code> seems stuck after “Restart Claude Code”</td><td>Before 3.5.2 it waited silently on the background collector's lock. Update: install now ends that pass (scans resume safely) and shows a spinner with elapsed time during the first scan</td></tr>
-      <tr><td>Claude Code plugin not activating</td><td>Check <code>~/.claude/settings.json</code> → <code>enabledPlugins</code>, then restart</td></tr>
-      <tr><td>Codex plugin not activating</td><td>Open Codex <code>/plugins</code>. Claude Code plugins are not Codex plugins.</td></tr>
-      <tr><td><code>/db</code> says “No engine file found”</td><td>Before 3.4, <code>/db</code> could miss engine files installed outside the clone — update. Otherwise your <code>engine:</code> value is not one of the seven supported engines. See the <a href="#support">database matrix</a>.</td></tr>
-      <tr><td>Every tool call blocked by a 100xprism hook after moving or reinstalling</td><td>A hook points at a script that no longer exists. Run <code>100xprism audit</code> to see it and <code>100xprism audit --fix</code> to remove it</td></tr>
+      <tr><td><code>command not found: 100xprism</code></td><td><code>npm install -g 100xprism</code>; with mise, also <code>mise reshim node</code></td></tr>
+      <tr><td><code>npm warn install-scripts … had install scripts blocked</code></td><td>Harmless: run <code>100xprism install</code> (or <code>update</code>), which does the same setup. Or <code>npm install -g --allow-scripts=100xprism 100xprism</code></td></tr>
+      <tr><td><code>update</code> prints <code>Skipped.</code></td><td>No terminal to answer its prompt: <code>~/100xprism/update.sh --yes</code></td></tr>
+      <tr><td><code>Refusing update: ~/100xprism has … changes</code></td><td>Keep them with <code>git -C ~/100xprism stash -u</code> (restore later with <code>stash pop</code>), or discard with <code>git -C ~/100xprism reset --hard &amp;&amp; git -C ~/100xprism clean -fd</code>, then rerun. Don't <code>rm -rf</code> the clone</td></tr>
+      <tr><td>Slash command not recognised</td><td>Restart the AI tool; modules load at startup. Catalog modules run as <code>/100x &lt;slug&gt;</code>, or install them all with <code>100xprism optimize --skills=profile</code></td></tr>
+      <tr><td>A module is “missing” after <code>update</code></td><td>It moved to the catalog: <code>/100x &lt;slug&gt;</code></td></tr>
+      <tr><td><code>SessionStart:startup</code> hook error</td><td>A legacy hook: <code>100xprism audit --fix</code></td></tr>
+      <tr><td>Every tool call blocked by a 100xprism hook after moving or reinstalling</td><td>A hook points at a script that no longer exists: <code>100xprism audit --fix</code></td></tr>
+      <tr><td><code>source: no such file: ~/100xprism/shell/aliases.sh</code></td><td>A legacy shell-profile line: <code>100xprism uninstall</code>, or delete the line</td></tr>
+      <tr><td>Commits blocked by a 100xprism hook</td><td>The enforcing hook wants a passing <code>/gate</code> on the current tree: run <code>/gate</code>, then commit</td></tr>
+      <tr><td><code>/gate</code> fails at the Docker step</td><td>The repo has a <code>Dockerfile</code>: start Docker Desktop</td></tr>
+      <tr><td>Codex skill or hook missing</td><td>Restart Codex and check <code>/skills</code>; hooks need <code>PRISM_HOOKS=1</code> at <code>init</code>, then trust them in <code>/hooks</code></td></tr>
+      <tr><td>Plugin not activating</td><td>Claude Code: check <code>enabledPlugins</code> in <code>~/.claude/settings.json</code>, then restart. Codex: use <code>/plugins</code>; Claude Code plugins are not Codex plugins</td></tr>
+      <tr><td><code>/db</code> says “No engine file found”</td><td>Your <code>engine:</code> value is not one of the seven supported engines. See the <a href="#support">database matrix</a></td></tr>
+      <tr><td>Dashboard says unauthorized</td><td>Open it with <code>100xprism tokens</code>, which adds the access token</td></tr>
     </tbody>
   </table></div>
+  <p>Factory and prism-ledger have their own: <a href="factory/#troubleshooting">Factory troubleshooting</a> · <a href="ledger/#troubleshooting">prism-ledger troubleshooting</a>.</p>
 
   <h3 style="margin-top:34px">Frequently asked questions</h3>
   <div class="cards g2">

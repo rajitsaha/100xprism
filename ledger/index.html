@@ -2,9 +2,9 @@
 <html lang="en"><head>
 <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>prism-ledger — 100xPrism documentation</title>
-<meta name="description" content="Durable Postgres cost and audit ledger for 100xprism-factory and 100xprism token economics." />
+<meta name="description" content="Scan, show and keep AI usage: log scanner, dashboard, and Postgres cost ledger." />
 <link rel="canonical" href="https://rajitsaha.github.io/100xprism/ledger/" />
-<!-- Generated from https://github.com/rajitsaha/100xprism-factory/blob/main/prism-ledger/README.md; edit the README, not this file. -->
+<!-- Generated from https://github.com/rajitsaha/100xprism-factory/blob/main/prism-ledger/README.md; edit that file, not this one. -->
 <style>
     /* ============================================================
        100xPrism docs — white base, green + blue tints, glass finish
@@ -351,6 +351,8 @@
 .doc p,.doc li{line-height:1.65}
 .doc figure.viz{margin:1.6em 0;padding:0}.doc figure.viz img{display:block;width:100%;border:1px solid #d8dde6;border-radius:14px;background:#fff}
 .doc figure.viz figcaption{font-size:.85rem;color:#5b6475;margin-top:.5em}
+.doc .crumb{font-size:.9rem;margin-bottom:1.2em}
+.doc td code{white-space:normal;overflow-wrap:anywhere}
 </style>
 </head><body>
 <div class="mesh"></div><div class="grain"></div>
@@ -361,244 +363,121 @@
 </div></nav>
 <main class="doc">
 <h1 id="prism-ledger">prism-ledger</h1>
-<p>The one place where AI usage on this machine is scanned, shown and kept: a log scanner for Claude Code, Codex, Cursor, Pi and Antigravity, a dashboard, and a durable cost and audit ledger for <strong>100xprism-factory</strong> work and those sessions.</p>
-<ul>
-<li><strong>Scan:</strong> <code>prism-ledger scan</code> reads only the bytes each tool's logs gained since the last run and keeps per-session summaries in a private SQLite file, <code>~/.local/share/prism-ledger/scanner/tokens.sqlite3</code>.</li>
-<li><strong>Show:</strong> <code>prism-ledger dashboard</code> serves Factory work, spend and session tokens on <code>127.0.0.1:8766</code>.</li>
-<li><strong>Keep:</strong> <code>prism-ledger collect</code> copies Factory's database and the scanner's summaries into an external Postgres database (Supabase or Neon), so spend stays auditable after local files are gone. Claude Code deletes transcripts after 30 days by default.</li>
-<li><strong>Run in the background:</strong> <code>prism-ledger service install</code> keeps all of it running and restarts it on new code.</li>
-</ul>
-<table>
-<thead>
-<tr>
-<th>Source</th>
-<th>Where it is read from</th>
-<th>Override</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>Factory</td>
-<td>The database Factory is configured to use: <code>~/.local/state/100xprism-factory/factory.sqlite3</code>, or its Postgres when <code>backend.json</code> there says so (managed Docker Postgres, or <code>FACTORY_DATABASE_URL</code>)</td>
-<td><code>FACTORY_SQLITE_PATH</code>, <code>PRISM_LEDGER_FACTORY_DATABASE_URL</code></td>
-</tr>
-<tr>
-<td>Session tokens</td>
-<td>prism-ledger's scanner database, <code>~/.local/share/prism-ledger/scanner/tokens.sqlite3</code>. Before the scanner's first run: 100xprism's <code>~/.100xprism/token-economics/current/token-economics.sqlite3</code></td>
-<td><code>TOKENS_SQLITE_PATH</code></td>
-</tr>
-</tbody>
-</table>
-<p>The sources are opened <strong>read-only</strong> and are never modified. When Factory uses Postgres, a SQLite file left behind by the switch is never collected. If Factory uses an external Postgres, add <code>FACTORY_DATABASE_URL=…</code> to <code>~/.config/prism-ledger/.env</code> so the hourly job can reach it; <code>collect</code> stops with that hint rather than read the wrong database.</p>
-<figure class="viz"><img src="../img/how-it-fits.svg" alt="How 100xPrism, Factory and prism-ledger fit together" loading="lazy"><figcaption>prism-ledger reads both local SQLite files and copies them to Postgres.</figcaption></figure>
-
-<figure class="viz"><img src="../img/one-time-setup.svg" alt="One-time setup in five steps" loading="lazy"><figcaption>One-time setup, run once from your home folder.</figcaption></figure>
-
-<h2 id="install">Install</h2>
-<p>You normally don't install prism-ledger yourself. Run <code>100xprism-factory install --database sqlite</code> once from your home folder; it installs or updates the latest prism-ledger and 100xprism, and runs <code>prism-ledger service install</code>, so scanning and the dashboard start right away and again at every login (set <code>FACTORY_LEDGER_SERVICE=off</code> to skip that). Then set up the database with prism-ledger:</p>
-<pre class="highlight"><code class="language-sh">export PATH="$HOME/.local/bin:$PATH"   # where uv puts prism-ledger; add it to your shell profile
-prism-ledger collect                   # creates schema `ledger` on first run; safe to repeat
-prism-ledger service install           # after adding the ledger URL: adds the hourly collection</code></pre>
-<p>To install it on its own:</p>
-<pre class="highlight"><code class="language-sh">uv tool install prism-ledger      # or: pipx install prism-ledger
-prism-ledger service install      # scanner every minute + dashboard on http://127.0.0.1:8766/ (macOS)
-prism-ledger dashboard --open     # or run the dashboard in the foreground; no database needed</code></pre>
-<h2 id="setup-optional-keep-history-in-postgres">Setup (optional: keep history in Postgres)</h2>
-<ol>
-<li>Create a free Supabase or Neon project and copy its Postgres connection string (<code>sslmode=require</code>).</li>
-<li>Save the connection string:
-   <pre class="highlight"><code class="language-sh">mkdir -p ~/.config/prism-ledger
-echo 'PRISM_LEDGER_DATABASE_URL=postgresql://…' &gt; ~/.config/prism-ledger/.env
-chmod 600 ~/.config/prism-ledger/.env</code></pre></li>
-<li>Run it once, then turn on the background jobs:
-   <pre class="highlight"><code class="language-sh">prism-ledger sources            # confirm which Factory database and token file are read
-prism-ledger migrate            # creates or upgrades schema `ledger` (collect never changes the schema)
-prism-ledger collect
-prism-ledger service install    # scanner, dashboard and hourly collection (see Background services)</code></pre>
-   From a source checkout, <code>./launchd/install.sh</code> installs the hourly collection using <code>uv run</code> instead; <code>prism-ledger service remove</code> stops every job.</li>
-</ol>
-<p>A password containing <code>@</code>, <code>:</code> or <code>/</code> must be URL-encoded (for example <code>@</code> as <code>%40</code>).
-   Use Supabase's <strong>Session pooler</strong> URL (Supabase &gt; Connect &gt; Session pooler,
-   <code>postgresql://postgres.&lt;ref&gt;:&lt;password&gt;@aws-0-&lt;region&gt;.pooler.supabase.com:5432/postgres</code>).
-   The direct <code>db.&lt;ref&gt;.supabase.co</code> host is IPv6-only, so it fails on IPv4-only networks with
-   "No route to host".</p>
-<h3 id="if-a-sync-fails">If a sync fails</h3>
-<p><code>collect</code> retries connection failures three times (after 5 s, 30 s and 2 min) with a 15 s connect
-timeout, and prints the pooler hint when the host is unreachable. Each run is one transaction of
-idempotent upserts, so nothing is lost: the next hourly run re-sends whatever a failed run did not
-commit. Failed runs are recorded in <code>ledger.runs</code> with <code>status = 'failed'</code>, and the job logs to
-<code>~/.local/share/prism-ledger/collect.log</code>.</p>
-<h2 id="background-services">Background services</h2>
-<p><code>prism-ledger service install</code> writes and starts three per-user LaunchAgents on macOS. They are the only background jobs for scanning and the dashboard on this machine:</p>
-<table>
-<thead>
-<tr>
-<th>Job</th>
-<th>Runs</th>
-<th>What it does</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>com.100xprism.prism-ledger.scanner</code></td>
-<td>at login, then every minute</td>
-<td><code>prism-ledger scan</code>: parses only new log bytes</td>
-</tr>
-<tr>
-<td><code>com.100xprism.prism-ledger.dashboard</code></td>
-<td>at login, kept alive</td>
-<td><code>prism-ledger dashboard --port 8766 --wait-for-port</code></td>
-</tr>
-<tr>
-<td><code>com.100xprism.prism-ledger</code></td>
-<td>at login, then hourly</td>
-<td><code>snapshot</code>, then <code>sync</code>: uploads to the portal when this machine is connected (<code>login</code>), else <code>collect</code> to Postgres when <code>PRISM_LEDGER_DATABASE_URL</code> is set; installed only when one of them is</td>
-</tr>
-</tbody>
-</table>
-<ul>
-<li><code>prism-ledger service restart</code> stops <strong>only</strong> prism-ledger dashboards on the dashboard port (the service and any <code>prism-ledger dashboard</code> started by hand or by <code>100xprism-factory dashboard</code>), starts the dashboard on the installed code, and runs a scan and a collection now. A scan or collection already in progress finishes first. Other programs, including other servers, are never touched.</li>
-<li><code>install</code> does the same after rewriting the jobs, so run it (or <code>100xprism-factory install</code>, which runs it) after upgrading. It keeps the port you installed with; <code>--port</code> changes it.</li>
-<li><code>status</code> shows each job's state and whether the dashboard answers; <code>remove</code> stops and deletes all three.</li>
-<li>If another program holds the dashboard port, the service waits for the port instead of exiting.</li>
-<li>Logs: <code>~/.local/share/prism-ledger/</code> (<code>dashboard.log</code>, <code>scanner-job.log</code>, <code>collect.log</code>) and <code>~/.local/share/prism-ledger/scanner/scanner.log</code>.</li>
-<li>Elsewhere, <code>install</code> prints the cron lines and the dashboard command to run under your own service manager.</li>
-</ul>
-<h3 id="moving-from-100xprisms-scanner">Moving from 100xprism's scanner</h3>
-<p>The scanner used to run inside 100xprism (<code>com.100xprism.token-economics</code>). On its first run, <code>prism-ledger scan</code> copies 100xprism's database once, so history whose transcripts are already deleted is kept. Sessions whose logs still exist are then re-parsed with the current parsers. History whose logs are gone keeps the numbers 100xprism stored. After that, 100xprism's database is never read again.</p>
-<h2 id="scanner">Scanner</h2>
-<p><code>prism-ledger scan [--verify-history] [--enable-content-search | --disable-content-search]</code></p>
-<ul>
-<li>Reads <code>~/.claude/projects</code>, <code>~/.codex/sessions</code>, <code>~/.cursor/projects</code>, <code>~/.gemini/antigravity</code> and <code>~/.pi/agent/sessions</code> read-only, and never follows links out of them.</li>
-<li>Each run parses only bytes appended since the last committed checkpoint, and verifies retained history in bounded integrity passes (32 MiB per run); <code>--verify-history</code> checks all of it now.</li>
-<li>Claude Code usage is counted once per API response, and Codex sub-agent threads count toward their session.</li>
-<li>Content search is off unless you turn it on; <code>--disable-content-search</code> drops the index and scrubs the file.</li>
-<li>One scan at a time: a second one exits without work. Errors are logged by class only, never with log text.</li>
-</ul>
-<h2 id="pricing">Pricing</h2>
-<p><code>prism-ledger price</code> reads JSON from stdin and prints list-price estimates, from the same table the dashboard uses. Factory calls it to price usage.</p>
-<ul>
-<li><code>{"sessions": [{"tokens": {"input": …, "output": …, "cache_read": …, "cache_write": …}, "model": "…"}]}</code> returns one decimal string per session, or <code>null</code> for a model with no listed price.</li>
-<li><code>{"usage": {Codex turn counters}, "model": "…"}</code> returns the turn's token buckets and its estimate.</li>
-</ul>
+<p>One place for your AI usage: it <strong>scans</strong> Claude Code, Codex, Cursor, Pi and Antigravity logs, <strong>shows</strong> spend, tokens and 100xPrism Factory work on a local dashboard, and <strong>keeps</strong> the history in a Postgres ledger (Supabase or Neon) or a shared hosted portal, so it outlives local transcripts.</p>
+<p><a href="https://pypi.org/project/prism-ledger/"><img alt="PyPI" src="https://img.shields.io/pypi/v/prism-ledger?style=flat-square" /></a> · <a href="../ledger/design/">Design</a> · <a href="https://github.com/rajitsaha/100xprism-factory/blob/main/CHANGELOG.md">Changelog</a></p>
+<p>It reads every source read-only and never uploads prompts, transcripts, plan text, or file paths.</p>
 <figure class="viz"><img src="../img/ledger-dashboard.jpg" alt="prism-ledger dashboard showing known spend, sessions, tokens, Factory epics, spend per day and by model, and spend by task" loading="lazy"><figcaption>The integrated dashboard on real data (repository name greyed out): spend, sessions and tokens, Factory epics, spend per day and by model, and spend per task with its issue and PR.</figcaption></figure>
 
-<h2 id="dashboard">Dashboard</h2>
-<p><code>prism-ledger dashboard [--port 8766] [--open] [--source auto|postgres|local]</code> serves one read-only page on <code>127.0.0.1</code> for Factory work, spend and session tokens. <code>100xprism-factory dashboard</code> with no epic opens the same page. It refreshes every minute.</p>
+<h2 id="prerequisites">Prerequisites</h2>
 <ul>
-<li><strong>Where the data comes from:</strong> with <code>auto</code> (the default) it reads the Postgres ledger when <code>PRISM_LEDGER_DATABASE_URL</code> is set, and adds this machine's live Factory and token data exactly as the next <code>collect</code> will store them, so the page is current between hourly runs without counting anything twice. Without a ledger URL it reads this machine's data only. If Postgres cannot be reached it falls back to the local data and says so on the page. <code>--source postgres</code> shows the ledger alone. Every source goes through the same code, so they show the same numbers.</li>
-<li><strong>Factory work:</strong> every epic with its tasks by state (done, failed, open, stopped) and a progress bar. <strong>Task graph</strong> opens the epic's plan as a dependency graph: each task shows the same status as Factory's live epic page (Running, Waiting, Passed, Failed, Stopped, Retired, Draft), its PR, its attempts and whether Claude Code or Codex ran it; dashed edges are prerequisites not yet met. <strong>Show as table</strong> lists the same tasks. Only task ids and dependencies leave the machine; plan text, requirements and checks do not.</li>
-<li><strong>All AI sessions:</strong> what used to be 100xprism's dashboard on port 8787: spend and tokens per day by model, cache hit rate, unpriced tokens, purpose, main vs sub-agents, models, projects, sessions, skills, context size, recommendations, and transcript search when it is enabled. Models without a listed price stay unpriced instead of being guessed.</li>
+<li>macOS (background jobs use LaunchAgents) or Linux (you run the printed cron lines yourself)</li>
+<li>Python 3.11+ with uv or pipx (<code>brew install uv</code>)</li>
+<li>Optional: a Postgres database (a free Supabase or Neon project) or a hosted portal URL, to keep history off this machine</li>
 </ul>
-<p>Four pages, each with an ⓘ beside every figure and colour that says how it is calculated:</p>
-<ul>
-<li><strong>Overview:</strong> Total spend, then its two parts, which never overlap: <strong>Factory spend</strong> (agent runs plus orchestration) and <strong>AI sessions</strong> (your own Claude Code, Codex, Cursor, Pi and Antigravity sessions). Then what needs attention (failed tasks, runs with unknown cost, unpriced models), data freshness, Factory spend per day and spend by epic.</li>
-<li><strong>Work:</strong> each epic with a progress bar and a key: done, failed, open and stopped tasks, whose columns add up to the epic's tasks. Epic pages show the full description, the task graph and spend per task.</li>
-<li><strong>Spend:</strong> Factory spend, provider-reported and estimated, orchestration, unknown-cost runs, agent runs, tokens, agent time and cost per task. <strong>Factory spend per day</strong> is stacked by worker, reviewer, orchestrator and other, with a hover breakdown and a table view. <strong>Spend by model</strong>, <strong>spend by task</strong> (sortable and searchable, with links to each GitHub issue and PR) and <strong>session usage</strong> by invocation, PR and activity.</li>
-<li><strong>AI sessions:</strong> the views listed under All AI sessions above.</li>
-</ul>
-<p><strong>Orchestration</strong> is the Claude Code or Codex session that drove Factory. Factory records the session, day and epic whenever a session runs a command that changes Factory's state; <code>100xprism-factory usage orchestration</code> fills in earlier days from the transcripts. On those days the session's usage is priced at API list prices, split between epics by their share of its commands, and shown as each epic's Orchestration. It is taken out of AI sessions, so nothing is counted twice.</p>
-<p>Every page filters by 7, 30 or 90 days or all time, and by repository, in light and dark themes.</p>
-<h2 id="commands">Commands</h2>
+<h2 id="install">Install</h2>
+<p>If you use 100xPrism Factory, <code>100xprism-factory install</code> already installed it and started its services. Otherwise:</p>
+<pre class="highlight"><code class="language-bash">uv tool install prism-ledger                 # or: pipx install prism-ledger
+export PATH="$HOME/.local/bin:$PATH"         # add to ~/.zshrc or ~/.bashrc
+prism-ledger service install                 # scanner every minute + dashboard, now and at every login
+prism-ledger service status                  # all jobs loaded; "serving": true
+open http://127.0.0.1:8766/</code></pre>
+<p><strong>Keep history in Postgres (optional).</strong> Use Supabase's <strong>Session pooler</strong> URL (Supabase › Connect › Session pooler), not <code>db.&lt;ref&gt;.supabase.co</code>:</p>
+<pre class="highlight"><code class="language-bash">mkdir -p ~/.config/prism-ledger
+echo 'PRISM_LEDGER_DATABASE_URL=postgresql://postgres.&lt;ref&gt;:&lt;password&gt;@aws-0-&lt;region&gt;.pooler.supabase.com:5432/postgres?sslmode=require' &gt; ~/.config/prism-ledger/.env
+chmod 600 ~/.config/prism-ledger/.env
+prism-ledger sources                         # confirm which Factory database and token file are read
+prism-ledger migrate                         # creates schema `ledger`
+prism-ledger collect                         # first upload; safe to repeat
+prism-ledger service install                 # adds the hourly collection</code></pre>
+<p><strong>Or connect to a hosted portal</strong> (no database password on this machine):</p>
+<pre class="highlight"><code class="language-bash">prism-ledger login --portal https://&lt;portal&gt;.vercel.app     # approve in the browser
+prism-ledger push                                            # the hourly job runs `sync` from now on</code></pre>
+<h2 id="update">Update</h2>
+<pre class="highlight"><code class="language-bash">uv tool install --upgrade prism-ledger       # or: pipx upgrade prism-ledger
+prism-ledger service install                 # restarts the jobs on the new code (keeps your port)</code></pre>
+<p>Upgrade every machine that writes to the same ledger. If <code>collect</code> then says the schema is behind, run <code>prism-ledger migrate</code> with the database owner's URL. Read its notes in the <a href="https://github.com/rajitsaha/100xprism-factory/blob/main/CHANGELOG.md">changelog</a> first: since 0.4.0 it also removes file paths and session ids already stored, and sets up portal ownership.</p>
+<h2 id="uninstall">Uninstall</h2>
+<pre class="highlight"><code class="language-bash">prism-ledger logout                          # if connected to a portal; also revoke the machine on its Machines page
+prism-ledger service remove                  # stops and deletes the scanner, dashboard, and hourly jobs
+uv tool uninstall prism-ledger               # or: pipx uninstall prism-ledger
+rm -rf ~/.local/share/prism-ledger ~/.config/prism-ledger   # optional: scanner history, snapshots, logs, ledger URL</code></pre>
+<p>Your Postgres ledger and portal data are untouched; drop schema <code>ledger</code> there if you want them gone.</p>
+<h2 id="troubleshooting">Troubleshooting</h2>
+<pre class="highlight"><code class="language-bash">prism-ledger service status                  # each job's state, last exit, and whether the dashboard answers
+prism-ledger sources                         # which databases are read, and the host name
+tail -50 ~/.local/share/prism-ledger/collect.log   # also dashboard.log, scanner-job.log, scanner/scanner.log</code></pre>
 <table>
 <thead>
 <tr>
-<th>Command</th>
-<th>What it does</th>
+<th>Symptom</th>
+<th>Cause</th>
+<th>Fix</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>sources</code></td>
-<td>Shows which Factory database and token file are read, and the host name</td>
+<td><code>failed to resolve host 'db.&lt;ref&gt;.supabase.co'</code> or <code>No route to host</code></td>
+<td>Supabase's direct host is IPv6-only</td>
+<td>Use the Session pooler URL in <code>~/.config/prism-ledger/.env</code></td>
 </tr>
 <tr>
-<td><code>scan</code></td>
-<td>Scans AI tool logs into the scanner database (see Scanner)</td>
+<td><code>PRISM_LEDGER_DATABASE_URL is not set</code></td>
+<td>No ledger configured</td>
+<td>Add it to <code>~/.config/prism-ledger/.env</code>, or use <code>dashboard</code> without a ledger</td>
 </tr>
 <tr>
-<td><code>collect</code></td>
-<td>Copies new and changed rows to Postgres (batched; about 5 s for 900 rows over the network)</td>
+<td><code>password authentication failed</code> / URL parse error</td>
+<td>Special characters in the password</td>
+<td>URL-encode <code>@</code>, <code>:</code>, <code>/</code> (for example <code>@</code> → <code>%40</code>)</td>
 </tr>
 <tr>
-<td><code>migrate [--admin-email E] [--portal-password-stdin]</code></td>
-<td>Creates or upgrades schema <code>ledger</code>, including the portal's roles and row-level security (see Hosted portal)</td>
+<td><code>The ledger's schema is at version N; this prism-ledger needs M</code></td>
+<td>Upgraded package, old schema</td>
+<td><code>prism-ledger migrate</code> with the owner's URL (see Update)</td>
 </tr>
 <tr>
-<td><code>login --portal URL [--device-code]</code></td>
-<td>Connects this machine to the hosted portal with an upload-only token, approved in the browser</td>
+<td><code>The ledger has no owner yet</code></td>
+<td>Schema migrated for the portal, first admin not signed in yet</td>
+<td>Finish <code>migrate</code> as its message says, or sign in to the portal as the admin</td>
 </tr>
 <tr>
-<td><code>push</code></td>
-<td>Uploads this machine's new and changed rows to the portal</td>
+<td><code>ON CONFLICT</code> error from <code>collect</code></td>
+<td>An older prism-ledger writing to an upgraded ledger</td>
+<td>Upgrade prism-ledger on that machine</td>
 </tr>
 <tr>
-<td><code>sync</code></td>
-<td><code>push</code> when connected to a portal, else <code>collect</code> (what the hourly job runs)</td>
+<td><code>Factory uses an external Postgres database, but FACTORY_DATABASE_URL is not set</code></td>
+<td>The hourly job cannot see your shell's variables</td>
+<td>Add <code>FACTORY_DATABASE_URL=…</code> to <code>~/.config/prism-ledger/.env</code></td>
 </tr>
 <tr>
-<td><code>logout</code></td>
-<td>Forgets this machine's portal token (revoke it on the portal's Machines page too)</td>
+<td><code>Dashboard port 8766 is already in use</code></td>
+<td>Another program holds the port</td>
+<td><code>prism-ledger service install --port 8767</code>, or stop the other program</td>
 </tr>
 <tr>
-<td><code>portal [--port 8800]</code></td>
-<td>Runs the hosted portal locally (needs <code>prism-ledger[portal]</code>)</td>
+<td>Dashboard says "Postgres unavailable …; showing this machine's local data"</td>
+<td>The ledger is unreachable, so the page uses local data</td>
+<td>Fix the ledger connection (above); the page recovers on the next refresh</td>
 </tr>
 <tr>
-<td><code>service install\|restart\|status\|remove</code></td>
-<td>Manages the background jobs (see Background services)</td>
+<td><code>The portal no longer accepts this machine's token</code></td>
+<td>Token revoked or expired</td>
+<td><code>prism-ledger login --portal URL</code> again</td>
 </tr>
 <tr>
-<td><code>price</code></td>
-<td>Prices token usage read as JSON from stdin (see Pricing)</td>
-</tr>
-<tr>
-<td><code>snapshot [--keep 60] [--force]</code></td>
-<td>Saves a daily copy of both SQLite files</td>
-</tr>
-<tr>
-<td><code>report [--limit 20]</code></td>
-<td>Prints spend per task</td>
-</tr>
-<tr>
-<td><code>dashboard [--port 8766] [--wait-for-port]</code></td>
-<td>Serves the interactive dashboard</td>
+<td><code>prism-ledger portal needs the portal extra</code></td>
+<td>Running the portal locally without its dependencies</td>
+<td><code>uv tool install 'prism-ledger[portal]'</code></td>
 </tr>
 </tbody>
 </table>
-<h2 id="hosted-portal">Hosted portal</h2>
-<p>The portal is the same dashboard as a shared site: members sign in with Google or email and password, each
-member's machines upload with <code>prism-ledger login</code> and <code>push</code>, and Postgres row-level security shows each member
-only their own data. Admins approve members and, after two-factor sign-in, can view everyone; each such view is
-recorded and shown to the member on their Account page. Machines never hold a database password: their token can
-only upload. Only spend, tokens, task status and dependencies are uploaded; prompts, transcripts, plan text and
-file paths stay on the machine.</p>
-<p>Deploying it (Supabase Free + Vercel Hobby): <a href="https://github.com/rajitsaha/100xprism-factory/blob/main/docs/portal-deploy.md">docs/portal-deploy.md</a>. Design and
-security model: <a href="https://github.com/rajitsaha/100xprism-factory/blob/main/docs/hosted-portal-prd.md">docs/hosted-portal-prd.md</a>.</p>
-<h2 id="data-model-schema-ledger">Data model (schema <code>ledger</code>)</h2>
+<p>A failed collection commits nothing and is retried on the next hourly run, so no data is lost.</p>
+<h2 id="documentation">Documentation</h2>
 <ul>
-<li><code>raw_rows</code>: the latest copy of every source row as JSONB, keyed by <code>(source, host, lineage, tbl, pk)</code>. Changes to the source tools' schemas never break collection.</li>
-<li><code>raw_history</code>: an append-only audit trail. It gets a row whenever a source row first appears or changes.</li>
-<li><code>session_usage</code>: Session tokens by day and model, taken from the scanner's session summaries.</li>
-<li><code>runs</code>: one row per collection, with its status and row counts.</li>
-<li>Views:</li>
-<li><code>factory_usage</code>: each invocation with repo, epic, task, issue, tokens and cost.</li>
-<li><code>spend_by_task</code>, <code>spend_by_day</code>, <code>factory_infra_costs</code>, <code>session_tokens_by_day</code>.</li>
+<li><a href="../ledger/design/">Design</a>: sources, background jobs, scanner, dashboard pages, every command, data model, and why the numbers stay exact</li>
+<li><a href="https://github.com/rajitsaha/100xprism-factory/blob/main/docs/portal-deploy.md">Hosted portal deploy</a> (Supabase + Vercel) · <a href="https://github.com/rajitsaha/100xprism-factory/blob/main/docs/hosted-portal-prd.md">portal design and security model</a></li>
+<li>Tests: <code>uv run pytest</code> (starts a throwaway <code>postgres:16</code> in Docker, or set <code>PRISM_LEDGER_TEST_URL</code>)</li>
 </ul>
-<p>When <code>cost_source = 'unknown'</code>, <code>cost_usd</code> is <strong>NULL, never 0</strong>, and is counted in <code>unknown_cost_invocations</code>.</p>
-<h3 id="why-the-numbers-stay-exact">Why the numbers stay exact</h3>
-<ul>
-<li><strong>Idempotent and incremental.</strong> Each run is one transaction. Unchanged rows only update <code>last_seen</code>; new and changed rows are upserted and appended to <code>raw_history</code>. A failed run commits nothing, and the next run re-sends it. One collection per host runs at a time (Postgres advisory lock), and runs that died are marked <code>interrupted</code>.</li>
-<li><strong>One history per Factory database (<code>lineage</code>).</strong> Factory's integer ids restart in a rebuilt database. A snapshot continues the stored lineage whose rows agree with it on every shared row's birth fields (<code>created_at</code>, <code>started_at</code>, <code>first_at</code>, and a task's epic and id). A backend move that keeps ids, such as SQLite to Postgres, continues the same lineage. A rebuilt database starts a new one, so old invocations keep their own repos and tasks. Views and the dashboard join only within a lineage.</li>
-<li><strong>Each invocation counted once.</strong> Invocation ids are random and unique, so a copy in another lineage or on another host is the same invocation. <code>factory_usage</code> and the dashboard count its newest copy.</li>
-<li><strong>Never rolled back.</strong> A stale copy (an old file or a restored backup) cannot replace a newer row: <code>usage.updated_at</code>, the usage field rank, <code>epics.updated_at</code> and <code>tasks.state_changed_at</code> only move forward. Skipped rows are reported as <code>rows_stale</code>.</li>
-<li><strong>Token sessions stay current.</strong> A session still present in token economics replaces its day × model rows, so re-attributed tokens are not counted twice. Sessions that disappear from the source are kept.</li>
-<li><strong>Stable host name.</strong> The first <code>collect</code> saves this machine's name to <code>~/.config/prism-ledger/host</code>, so renaming the machine does not file its history twice. <code>PRISM_LEDGER_HOST</code> overrides it.</li>
-</ul>
-<p>Rows are kept per host, so several machines can write to the same database. A ledger created by an earlier release is migrated in place on the next <code>collect</code>: existing rows become the first lineage. Upgrade prism-ledger on every machine that writes to the ledger; an older <code>collect</code> stops with an <code>ON CONFLICT</code> error against the migrated schema instead of writing duplicates.</p>
-<h2 id="local-snapshots">Local snapshots</h2>
-<p><code>prism-ledger snapshot</code> writes consistent copies of both SQLite files to <code>~/.local/share/prism-ledger/backups/</code>, at most once per UTC day (<code>--force</code> overrides). It keeps the latest 60 for each source (<code>--keep</code>), which is about two months.</p>
-<h2 id="tests">Tests</h2>
-<pre class="highlight"><code class="language-sh">uv run pytest    # starts a throwaway postgres:16 in Docker, or set PRISM_LEDGER_TEST_URL</code></pre>
 </main>
 </body></html>
