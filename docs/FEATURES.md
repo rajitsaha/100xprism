@@ -147,7 +147,7 @@ your next `100xprism update`).
 Claude Code plugins are Claude-only. Use Codex `/plugins` for Codex-native plugins.
 
 **Windows:** `install`, `init` and `update` work natively for Claude Code, Cursor and
-Codex. Pi, Hermes, and background token collection need macOS or Linux (WSL works).
+Codex. Pi, Hermes, and token reports need macOS or Linux (WSL works).
 
 ## Optional vendor skill packs
 

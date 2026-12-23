@@ -18,7 +18,8 @@
 |---|---|---|
 | Node.js 18+ and npm | The installer | `brew install node` |
 | Git | The toolkit lives in a clone at `~/100xprism` | `brew install git` |
-| Python 3.10+ | Token-usage collection | `brew install python` |
+| Python 3.10+ | Generates the files for each tool; runs the hooks and `/pair-loop` | `brew install python` |
+| prism-ledger | Optional: token reports and the `/pair-loop` spending limit (macOS, Linux) | `uv tool install prism-ledger && prism-ledger service install` |
 | Bun | Only for the optional claude-mem plugin | `brew install oven-sh/bun/bun` |
 | An AI coding tool | Claude Code, Cursor, Codex, Pi or Hermes | |
 
@@ -45,7 +46,18 @@ uv tool install 100xprism-factory          # or: npm install -g 100xprism-factor
 100xprism-factory install                  # installs or updates all three tools, and starts collecting usage
 ```
 
-After Factory 0.5.0, `install` asks where usage history should live: on this machine only (`--local`), or in a central portal shared by your machines or team (`--portal https://<portal>`). It collects locally first and uploads once you sign in. Factory needs macOS or Linux and a running Docker. To send usage only, without Factory or Docker, follow [Connect machines and people to the portal](https://github.com/rajitsaha/100xprism-factory/blob/main/docs/portal-connect.md).
+`install` asks where usage history should live: on this machine only (`--local`), or in a central portal shared by your machines or team (`--portal https://<portal>`). It collects locally first and uploads once you sign in. Factory needs macOS or Linux and a running Docker.
+
+For usage history without Factory or Docker, install only prism-ledger:
+
+```bash
+uv tool install prism-ledger && prism-ledger service install   # once per machine
+100xprism tokens                  # open the dashboard
+100xprism tokens --print          # tokens per AI tool, in the terminal
+100xprism value                   # what shipped from this folder, from git
+```
+
+To send it to a portal, follow [Connect machines and people to the portal](https://github.com/rajitsaha/100xprism-factory/blob/main/docs/portal-connect.md).
 
 ## Update
 

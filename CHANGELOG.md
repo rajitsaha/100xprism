@@ -7,7 +7,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 
 ## [Unreleased]
 
-Needs the prism-ledger release that adds `run-cost`, `tokens` and `value`.
+## [4.0.0] - 2026-12-23
+
+Token reports and the `/pair-loop` spending limit now need prism-ledger 0.5.0 or later: `uv tool install --upgrade prism-ledger && prism-ledger service install`.
 
 ### Changed
 
@@ -34,6 +36,7 @@ Needs the prism-ledger release that adds `run-cost`, `tokens` and `value`.
 
 ### Documentation
 
+- The README, usage guide and features say that token history needs prism-ledger, how to install only that, and what changes when upgrading from 3.6.0 or earlier.
 - The README is now a short guide to prerequisites, install, update, uninstall, and troubleshooting, including blocked npm install scripts and `update` skipping in a non-interactive shell. The full feature tour moved to `docs/FEATURES.md` and the showcase to `docs/BUILT-WITH.md`. README links are absolute, so they work on npm.
 - The README, features, and usage guide explain the one-stop `100xprism-factory install` and link to the guide for connecting machines and people to a central portal.
 

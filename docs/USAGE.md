@@ -56,8 +56,7 @@ Claude Code install, then lets you toggle components:
 | Templates | on | Copies 4 project templates to `~/100x-templates/` |
 | Hooks | off | Enforcing hooks for Claude Code — see [Enforcing hooks](#enforcing-hooks) |
 
-On macOS it also sets up the background token collector
-([details](#monitoring-token-usage)). It runs the Hermes adapter if `~/.hermes` or the
+It does not collect token usage; [prism-ledger](#monitoring-token-usage) does. It runs the Hermes adapter if `~/.hermes` or the
 `hermes` CLI exists, and lists [skill packs](#skill-packs) that match the current
 directory.
 
@@ -331,7 +330,8 @@ deleted. Measure with `100xprism audit` or `100xprism tokens --print`.
 
 1. Refuses to run if `~/100xprism` has local changes (commit or move them first).
 2. Fetches `origin/main` and shows what changed, then asks to apply.
-3. On macOS, stages the new token-collector runtime, then fast-forwards the clone.
+3. Fast-forwards the clone, and removes the token collector that 3.5 and 3.6 installed
+   (its history is kept).
 4. Backs up `~/.claude/commands/` to `commands.bak.<timestamp>` (keeps the 3 newest).
 5. Re-emits Claude Code skills in your mode and prunes generated skills/aliases that no
    longer exist. Your own skills and commands are never touched.
@@ -352,6 +352,15 @@ and (3) was first copied to `~/.100xprism/removed-artifacts/<timestamp>/<project
 
 ## Upgrading: what changes and what you do
 
+### From 3.x to 4.0
+
+| What changes on your next `update` | Action needed |
+|:--|:--|
+| Token scanning, prices, history and the dashboard come from prism-ledger. The old background job is removed and its history kept | `uv tool install prism-ledger && prism-ledger service install`. See [Coming from 100xPrism 3.5 or 3.6](#coming-from-100xprism-35-or-36) |
+| `100xprism tokens` and `value` no longer run on native Windows | Use WSL |
+| A gate pass is tied to file content, so one pass covers the commit and its push | None. Passes recorded by an older version don't count: run `/gate` once |
+| `/pair-loop` stops when a spending limit is set but the spend cannot be measured | Install prism-ledger, or remove `budget.per_run_usd` |
+
 ### From 3.0.x or earlier 3.x
 
 | What changes on your next `update` | Action needed |
@@ -367,7 +376,6 @@ and (3) was first copied to `~/.100xprism/removed-artifacts/<timestamp>/<project
 | Windsurf, Copilot, Gemini, Antigravity support removed (3.0.0) | Use Claude Code, Cursor, Codex, Pi or Hermes |
 | `update` deletes generated `.windsurfrules`, `GEMINI.md`, `ANTIGRAVITY.md`, `.github/copilot-instructions.md` from tracked projects | Review `git status`, commit the deletions. Backups in `~/.100xprism/removed-artifacts/` |
 | `systems-architect` → `enterprise-design`; `conversion-copy` → `copywriting` | Use the surviving module; old skill and alias are pruned |
-| The token dashboard and collector moved to prism-ledger | `uv tool install prism-ledger && prism-ledger service install`. See [Monitoring token usage](#monitoring-token-usage) |
 | Update check no longer starts from your shell | Run `100xprism check` when you want it |
 | Legacy `source …/aliases.sh` lines in rc files | `100xprism uninstall` removes them |
 
@@ -452,8 +460,8 @@ logs of Claude Code, Codex, Pi, Cursor and Antigravity, prices them, keeps the h
 serves the dashboard. It runs on macOS and Linux. Set it up once:
 
 ```bash
-uv tool install prism-ledger        # or: pipx install prism-ledger
-prism-ledger service install        # scan in the background and serve the dashboard
+uv tool install --upgrade prism-ledger   # 0.5.0 or later; or: pipx install prism-ledger
+prism-ledger service install             # scan in the background and serve the dashboard
 ```
 
 100xPrism has no scanner or price table of its own. These commands pass the work on:
