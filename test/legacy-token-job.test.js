@@ -78,6 +78,22 @@ test('update removes the old job, keeps its history and says what to install', (
   assert.deepEqual(quietly(() => retireLegacyJob(old.settings)), [false, ''], 'nothing left to do or say')
 })
 
+// `~/100xprism/update.sh` of 3.5-3.6 calls this from the new version after it pulls.
+test('an update that runs the old update.sh directly removes the job too', () => {
+  const old = installed()
+  const bin = path.join(old.home, 'bin')
+  const calls = path.join(old.home, 'launchctl.log')
+  fs.mkdirSync(bin)
+  fs.writeFileSync(path.join(bin, 'launchctl'), `#!/bin/sh\necho "$@" >> "${calls}"\n`, { mode: 0o755 })
+  const env = { ...process.env, HOME: old.home, PATH: `${bin}:/usr/bin:/bin` } // never the real launchctl
+  const run = spawnSync(process.execPath, [path.join(REPO, 'lib', 'uninstall.js'), '--hooks-only'], { env, encoding: 'utf8' })
+  assert.equal(run.status, 0, run.stderr)
+  assert.match(run.stdout, /old 100xprism background job was removed/)
+  assert.match(fs.readFileSync(calls, 'utf8'), /^bootout /)
+  assert.equal(fs.existsSync(old.agent), false)
+  assert.ok(fs.existsSync(old.db), 'history kept')
+})
+
 test('a LaunchAgent 100xprism did not write is left alone', () => {
   const old = installed()
   fs.writeFileSync(old.agent, `<string>${LABEL}</string>`)
