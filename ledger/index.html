@@ -366,7 +366,7 @@
 <p>One place for your AI usage: it <strong>scans</strong> Claude Code, Codex, Cursor, Pi and Antigravity logs, <strong>shows</strong> spend, tokens and 100xPrism Factory work on a local dashboard, and <strong>keeps</strong> the history in a Postgres ledger (Supabase or Neon) or a shared hosted portal, so it outlives local transcripts.</p>
 <p><a href="https://pypi.org/project/prism-ledger/"><img alt="PyPI" src="https://img.shields.io/pypi/v/prism-ledger?style=flat-square" /></a> · <a href="../ledger/design/">Design</a> · <a href="https://github.com/rajitsaha/100xprism-factory/blob/main/CHANGELOG.md">Changelog</a></p>
 <p>It reads every source read-only and never uploads prompts, transcripts, plan text, or file paths.</p>
-<figure class="viz"><img src="../img/ledger-dashboard.jpg" alt="prism-ledger dashboard showing known spend, sessions, tokens, Factory epics, spend per day and by model, and spend by task" loading="lazy"><figcaption>The integrated dashboard on real data (repository name greyed out): spend, sessions and tokens, Factory epics, spend per day and by model, and spend per task with its issue and PR.</figcaption></figure>
+<figure class="viz"><img src="../img/ledger-dashboard.jpg" alt="prism-ledger's AI sessions page showing spend, tokens, cache hit rate, spend per day by model, spend by token purpose, models and projects" loading="lazy"><figcaption>The AI sessions page, on demo data. Overview, Work and Spend cover Factory.</figcaption></figure>
 
 <h2 id="prerequisites">Prerequisites</h2>
 <ul>
@@ -375,7 +375,7 @@
 <li>Optional: a Postgres database (a free Supabase or Neon project) or a hosted portal URL, to keep history off this machine</li>
 </ul>
 <h2 id="install">Install</h2>
-<p>If you use <a href="https://github.com/rajitsaha/100xprism-factory">100xPrism Factory</a>, <code>100xprism-factory install</code> already installed it and started its services; after Factory 0.5.0 it can also connect this machine to a portal (<code>--portal https://&lt;portal&gt;</code>). Otherwise:</p>
+<p>If you use <a href="https://github.com/rajitsaha/100xprism-factory">100xPrism Factory</a>, <code>100xprism-factory install</code> already installed it and started its services; from Factory 0.6.0 it can also connect this machine to a portal (<code>--portal https://&lt;portal&gt;</code>). Otherwise:</p>
 <pre class="highlight"><code class="language-bash">uv tool install prism-ledger                 # or: pipx install prism-ledger
 export PATH="$HOME/.local/bin:$PATH"         # add to ~/.zshrc or ~/.bashrc
 prism-ledger service install                 # scanner every minute + dashboard, now and at every login
@@ -388,18 +388,54 @@ chmod 600 ~/.config/prism-ledger/.env
 prism-ledger sources                         # confirm which Factory database and token file are read
 prism-ledger migrate                         # creates schema `ledger`
 prism-ledger collect                         # first upload; safe to repeat
-prism-ledger service install                 # adds the hourly collection</code></pre>
+prism-ledger service install                 # adds the 5-minute collection</code></pre>
 <p><strong>Or connect to a hosted portal</strong> (no database password on this machine):</p>
 <pre class="highlight"><code class="language-bash">prism-ledger login --portal https://&lt;portal&gt;.vercel.app     # approve in the browser
-prism-ledger service install                                # adds the hourly upload; run it after login</code></pre>
+prism-ledger service install                                # adds the 5-minute upload; run it after login</code></pre>
 <p>More machines, machine names, Linux, and inviting people: <a href="../ledger/connect/">Connect machines and people</a>.</p>
+<h2 id="use">Use</h2>
+<pre class="highlight"><code class="language-bash">prism-ledger dashboard --open                # or http://127.0.0.1:8766/ once the service runs
+prism-ledger tokens                          # tokens and sessions per AI tool; --json, --tool codex
+prism-ledger value ~/code/my-app             # what a folder shipped: commits, merged PRs, releases, changed lines
+prism-ledger scan --verify-history           # check all kept history now
+prism-ledger scan --enable-content-search    # search your prompts on the dashboard; off by default</code></pre>
+<p>The dashboard has four pages, and every figure has an ⓘ that says how it is calculated:</p>
+<table>
+<thead>
+<tr>
+<th>Page</th>
+<th>Shows</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Overview</strong></td>
+<td>Total spend, split into Factory and your own AI sessions; failed tasks; models without a price</td>
+</tr>
+<tr>
+<td><strong>Work</strong></td>
+<td>Each Factory epic with its progress, task graph and spend per task</td>
+</tr>
+<tr>
+<td><strong>Spend</strong></td>
+<td>Factory spend per day, model and task, with links to each issue and PR</td>
+</tr>
+<tr>
+<td><strong>AI sessions</strong></td>
+<td>Spend per day by model, token purpose, main agent and sub-agents, projects, sessions, skills, context size, recommendations, search</td>
+</tr>
+</tbody>
+</table>
+<p>Costs are estimates at list prices, not your invoice. A model without a listed price stays unpriced and is counted as such, never shown as $0.</p>
+<p><code>100xprism tokens</code>, <code>100xprism value</code> and the <code>/pair-loop</code> spending limit in <a href="../">100xPrism</a> use these commands, and Factory uses the same price table. <code>tokens</code> and <code>value</code> need prism-ledger 0.5.0 or later.</p>
 <h2 id="update">Update</h2>
 <pre class="highlight"><code class="language-bash">uv tool install --upgrade prism-ledger       # or: pipx upgrade prism-ledger
 prism-ledger service install                 # restarts the jobs on the new code (keeps your port)</code></pre>
 <p>Upgrade every machine that writes to the same ledger. If <code>collect</code> then says the schema is behind, run <code>prism-ledger migrate</code> with the database owner's URL. Read its notes in the <a href="https://github.com/rajitsaha/100xprism-factory/blob/main/CHANGELOG.md">changelog</a> first: since 0.4.0 it also removes file paths and session ids already stored, and sets up portal ownership.</p>
+<p><strong>Coming from 100xPrism 3.5 or 3.6?</strong> Their background collector is gone in later releases. The first <code>prism-ledger scan</code> imports the history it left in <code>~/.100xprism/token-economics/</code>. Install prism-ledger soon after updating: nothing collects usage in between.</p>
 <h2 id="uninstall">Uninstall</h2>
 <pre class="highlight"><code class="language-bash">prism-ledger logout                          # if connected to a portal; also revoke the machine on its Machines page
-prism-ledger service remove                  # stops and deletes the scanner, dashboard, and hourly jobs
+prism-ledger service remove                  # stops and deletes the scanner, dashboard, and collection jobs
 uv tool uninstall prism-ledger               # or: pipx uninstall prism-ledger
 rm -rf ~/.local/share/prism-ledger ~/.config/prism-ledger   # optional: scanner history, snapshots, logs, ledger URL</code></pre>
 <p>Your Postgres ledger and portal data are untouched; drop schema <code>ledger</code> there if you want them gone.</p>
@@ -448,7 +484,7 @@ tail -50 ~/.local/share/prism-ledger/collect.log   # also dashboard.log, scanner
 </tr>
 <tr>
 <td><code>Factory uses an external Postgres database, but FACTORY_DATABASE_URL is not set</code></td>
-<td>The hourly job cannot see your shell's variables</td>
+<td>The collection job cannot see your shell's variables</td>
 <td>Add <code>FACTORY_DATABASE_URL=…</code> to <code>~/.config/prism-ledger/.env</code></td>
 </tr>
 <tr>
@@ -467,13 +503,18 @@ tail -50 ~/.local/share/prism-ledger/collect.log   # also dashboard.log, scanner
 <td><code>prism-ledger login --portal URL</code> again</td>
 </tr>
 <tr>
+<td><code>100xprism tokens</code> or <code>value</code> fails with <code>invalid choice</code></td>
+<td>prism-ledger 0.4.3 or older</td>
+<td><code>uv tool install --upgrade prism-ledger</code></td>
+</tr>
+<tr>
 <td><code>prism-ledger portal needs the portal extra</code></td>
 <td>Running the portal locally without its dependencies</td>
 <td><code>uv tool install 'prism-ledger[portal]'</code></td>
 </tr>
 </tbody>
 </table>
-<p>A failed collection commits nothing and is retried on the next hourly run, so no data is lost.</p>
+<p>A failed collection commits nothing and is retried on the next run, so no data is lost.</p>
 <h2 id="documentation">Documentation</h2>
 <ul>
 <li><a href="../">100xPrism</a> (workflows and quality gates) and <a href="https://github.com/rajitsaha/100xprism-factory">100xPrism Factory</a> (plan to release), the tools it reports on</li>

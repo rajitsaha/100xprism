@@ -369,7 +369,7 @@
 <pre class="highlight"><code class="language-bash">100xprism-factory version                 # CLI version
 100xprism-factory doctor --repo . --json  # repo, Docker, database, skill, gh login: each with a code and a fix
 100xprism-factory status EPIC-1 --repo .  # every task's state, attempts, PRs, and blocking reason
-prism-ledger service status               # scanner, dashboard, hourly collection</code></pre>
+prism-ledger service status               # scanner, dashboard, collection</code></pre>
 <ul>
 <li><strong>Where things live:</strong> state in <code>~/.local/state/100xprism-factory/</code> (<code>factory.sqlite3</code>, <code>backend.json</code>, <code>postgres/</code>, <code>inboxes/</code>, <code>worktrees/</code>, <code>locks/</code>); the skill in <code>~/.claude/skills/factory/</code>.</li>
 <li><strong>A worker's own log:</strong> each session writes into its inbox under <code>~/.local/state/100xprism-factory/inboxes/</code>. The task's <code>status</code> entry names the invocation.</li>

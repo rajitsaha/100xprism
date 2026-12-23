@@ -369,13 +369,13 @@
 <p>You need an approved portal account, Python 3.11+ and <a href="https://docs.astral.sh/uv/">uv</a>.</p>
 <pre class="highlight"><code class="language-bash">uv tool install --upgrade prism-ledger
 prism-ledger login --portal https://&lt;portal&gt;     # check the code, then approve in the browser
-prism-ledger service install                     # scans every minute, uploads every hour</code></pre>
-<p>Run <code>login</code> first: <code>service install</code> turns on hourly uploads only on a connected machine. Run <code>prism-ledger push</code> to upload now.</p>
+prism-ledger service install                     # scans every minute, uploads every 5 minutes</code></pre>
+<p>Run <code>login</code> first: <code>service install</code> turns on uploads every 5 minutes only on a connected machine. Run <code>prism-ledger push</code> to upload now.</p>
 <h3 id="or-let-the-factory-installer-do-it">Or let the Factory installer do it</h3>
-<p><code>100xprism-factory install</code> sets up 100xPrism, Factory and prism-ledger together, and asks where your usage history should live. This needs a Factory release newer than 0.5.0 and <a href="../../factory/#prerequisites">Factory's prerequisites</a>, including Docker.</p>
+<p><code>100xprism-factory install</code> sets up 100xPrism, Factory and prism-ledger together, and asks where your usage history should live. This needs Factory 0.6.0 or later and <a href="../../factory/#prerequisites">Factory's prerequisites</a>, including Docker.</p>
 <ol>
 <li><strong>This machine only:</strong> usage is collected and shown on the local dashboard. You can connect to a portal later.</li>
-<li><strong>A central portal too:</strong> usage is collected on this machine straight away. You then sign in to the portal, and everything collected so far is uploaded, then new usage every hour.</li>
+<li><strong>A central portal too:</strong> usage is collected on this machine straight away. You then sign in to the portal, and everything collected so far is uploaded, then new usage every 5 minutes.</li>
 </ol>
 <p>If you skip the sign-in or are still waiting for approval, usage keeps collecting on this machine. Run <code>install</code> again to finish; nothing is lost. To answer without being asked, as scripts and agents must:</p>
 <pre class="highlight"><code class="language-bash">100xprism-factory install --portal https://&lt;portal&gt;     # or: install --local</code></pre>
@@ -440,7 +440,7 @@ tail -20 ~/.local/share/prism-ledger/collect.log     # why an upload failed</cod
 </thead>
 <tbody>
 <tr>
-<td>Connected, but no hourly uploads</td>
+<td>Connected, but no regular uploads</td>
 <td><code>prism-ledger service install</code></td>
 </tr>
 <tr>

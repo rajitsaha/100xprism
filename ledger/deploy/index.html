@@ -475,6 +475,9 @@ variables (Production):</p>
 </tr>
 </tbody>
 </table>
+<p><code>vercel.json</code> runs the portal in Sydney (<code>syd1</code>), next to this project's Supabase database. If yours is elsewhere, change
+<code>regions</code> to the <a href="https://vercel.com/docs/regions">Vercel region</a> nearest to it: every page makes several database round
+trips, so a distant region makes each page take seconds.</p>
 <p>Deploy, then check <code>https://&lt;project&gt;.vercel.app/healthz</code>.</p>
 <h2 id="4-first-admin">4. First admin</h2>
 <p>Sign in at <code>https://&lt;project&gt;.vercel.app</code> with the email given to <code>--admin-email</code> (Google or a confirmed password).
@@ -484,7 +487,7 @@ The portal asks you to set up an authenticator app: admins always need the secon
 turns on per-member ownership, and removes what the portal never stores (file paths, plan text, transcripts).</p>
 <p>On each machine:</p>
 <pre class="highlight"><code class="language-bash">prism-ledger login --portal https://&lt;project&gt;.vercel.app   # approve in the browser
-prism-ledger service install                               # hourly uploads from now on</code></pre>
+prism-ledger service install                               # uploads every 5 minutes from now on</code></pre>
 <p>More machines, machines without a browser, and inviting people: <a href="../../ledger/connect/">portal-connect.md</a>.
 Once every machine uploads through the portal, remove <code>PRISM_LEDGER_DATABASE_URL</code> from them and rotate the
 database's owner password in Supabase.</p>
