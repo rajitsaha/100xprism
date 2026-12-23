@@ -7,6 +7,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 
 ## [Unreleased]
 
+### Fixed
+
+- Updating from 3.5 or 3.6 by running `~/100xprism/update.sh` directly removes the old token background job on the first run. It stayed until the next update, doing nothing. `100xprism update` from the 4.0.0 npm package already removed it.
+
 ## [4.0.0] - 2026-12-23
 
 Token reports and the `/pair-loop` spending limit now need prism-ledger 0.5.0 or later: `uv tool install --upgrade prism-ledger && prism-ledger service install`.
