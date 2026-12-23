@@ -1,7 +1,7 @@
 # Using 100xPrism
 
 Everything after the [README](../README.md) quick start: per-tool behavior, project
-config, keeping current, CI templates, the token dashboard, and troubleshooting.
+config, keeping current, CI templates, token usage, and troubleshooting.
 
 **Contents:** [How it works](#how-it-works) · [Installation](#installation) ·
 [Using the modules](#using-the-modules) · [Project configuration](#project-configuration) ·
@@ -56,8 +56,7 @@ Claude Code install, then lets you toggle components:
 | Templates | on | Copies 4 project templates to `~/100x-templates/` |
 | Hooks | off | Enforcing hooks for Claude Code — see [Enforcing hooks](#enforcing-hooks) |
 
-On macOS it also sets up the background token collector
-([details](#monitoring-token-usage)). It runs the Hermes adapter if `~/.hermes` or the
+It does not collect token usage; [prism-ledger](#monitoring-token-usage) does. It runs the Hermes adapter if `~/.hermes` or the
 `hermes` CLI exists, and lists [skill packs](#skill-packs) that match the current
 directory.
 
@@ -187,8 +186,7 @@ Rules load from their descriptions, so ask in plain words:
 "Follow the commit workflow"
 ```
 
-`gate` (the only `tier: core` module) is written with `alwaysApply: true` and is always
-in context. Every other rule loads when its description matches.
+Every rule loads when its description matches; none is always in context.
 
 ### Hermes/OpenClaw
 
@@ -332,7 +330,8 @@ deleted. Measure with `100xprism audit` or `100xprism tokens --print`.
 
 1. Refuses to run if `~/100xprism` has local changes (commit or move them first).
 2. Fetches `origin/main` and shows what changed, then asks to apply.
-3. On macOS, stages the new token-collector runtime, then fast-forwards the clone.
+3. Fast-forwards the clone, and removes the token collector that 3.5 and 3.6 installed
+   (its history is kept).
 4. Backs up `~/.claude/commands/` to `commands.bak.<timestamp>` (keeps the 3 newest).
 5. Re-emits Claude Code skills in your mode and prunes generated skills/aliases that no
    longer exist. Your own skills and commands are never touched.
@@ -353,6 +352,15 @@ and (3) was first copied to `~/.100xprism/removed-artifacts/<timestamp>/<project
 
 ## Upgrading: what changes and what you do
 
+### From 3.x to 4.0
+
+| What changes on your next `update` | Action needed |
+|:--|:--|
+| Token scanning, prices, history and the dashboard come from prism-ledger. The old background job is removed and its history kept | `uv tool install prism-ledger && prism-ledger service install`. See [Coming from 100xPrism 3.5 or 3.6](#coming-from-100xprism-35-or-36) |
+| `100xprism tokens` and `value` no longer run on native Windows | Use WSL |
+| A gate pass is tied to file content, so one pass covers the commit and its push | None. Passes recorded by an older version don't count: run `/gate` once |
+| `/pair-loop` stops when a spending limit is set but the spend cannot be measured | Install prism-ledger, or remove `budget.per_run_usd` |
+
 ### From 3.0.x or earlier 3.x
 
 | What changes on your next `update` | Action needed |
@@ -368,7 +376,7 @@ and (3) was first copied to `~/.100xprism/removed-artifacts/<timestamp>/<project
 | Windsurf, Copilot, Gemini, Antigravity support removed (3.0.0) | Use Claude Code, Cursor, Codex, Pi or Hermes |
 | `update` deletes generated `.windsurfrules`, `GEMINI.md`, `ANTIGRAVITY.md`, `.github/copilot-instructions.md` from tracked projects | Review `git status`, commit the deletions. Backups in `~/.100xprism/removed-artifacts/` |
 | `systems-architect` → `enterprise-design`; `conversion-copy` → `copywriting` | Use the surviving module; old skill and alias are pruned |
-| Dashboard and update check no longer start from your shell | Run `100xprism tokens` when you want it |
+| Update check no longer starts from your shell | Run `100xprism check` when you want it |
 | Legacy `source …/aliases.sh` lines in rc files | `100xprism uninstall` removes them |
 
 ### Rolling back
@@ -447,132 +455,46 @@ The three CI traps these templates guard against (`# TRAP:` comments) are explai
 
 ## Monitoring token usage
 
+[prism-ledger](https://github.com/rajitsaha/100xprism-factory/tree/main/prism-ledger) scans the
+logs of Claude Code, Codex, Pi, Cursor and Antigravity, prices them, keeps the history and
+serves the dashboard. It runs on macOS and Linux. Set it up once:
+
 ```bash
-100xprism tokens                          # start and open the dashboard
-100xprism tokens --no-open                # start without opening a browser
-100xprism tokens --print                  # text summary, no server
-100xprism tokens --json                   # versioned machine-readable report
-100xprism tokens --json --tool codex      # one source only
-100xprism tokens --oneline                # one-line summary for a shell prompt
-100xprism value                           # git delivery report for the current directory
+uv tool install --upgrade prism-ledger   # 0.5.0 or later; or: pipx install prism-ledger
+prism-ledger service install             # scan in the background and serve the dashboard
 ```
 
-The dashboard serves at `http://127.0.0.1:8787`. On macOS, an interactive
-`100xprism install` opens it once the first token scan finishes (`--no-open` skips that).
-Nothing else starts it automatically — not your shell, not `init`, not `update`.
+100xPrism has no scanner or price table of its own. These commands pass the work on:
 
-The dashboard reports usage from the local sources it collects, not a machine-wide
-total. It estimates costs using model list prices and does not import totals from the
-separate Factory ledger. The two totals are not expected to match.
+| Command | Runs |
+|:--|:--|
+| `100xprism tokens` (or `dashboard`) | `prism-ledger dashboard --open`; `--no-open` leaves the browser closed |
+| `100xprism tokens --print`, `--json`, `--tool codex` | `prism-ledger tokens` with the same options |
+| `100xprism tokens --verify-history`, `--enable-content-search`, `--disable-content-search` | `prism-ledger scan` with the same option |
+| `100xprism value [DIR]` | `prism-ledger value [DIR]`: commits, merged PRs, releases and churn from git |
 
-### Sources
+### Coming from 100xPrism 3.5 or 3.6
 
-| Source | Measured | Cost |
-|:--|:--|:--|
-| Claude Code (incl. subagents) | Exact local token counters | Priced per model |
-| Codex | Exact local token counters | Priced per model |
-| Pi | Records that carry token counters | Priced when counted |
-| Cursor | Activity from `~/.cursor/projects/*/agent-transcripts/**.jsonl` | `—` (no counters) |
-| Antigravity | Conversations and task artifacts | `—` (no counters) |
+Those versions collected usage themselves. `100xprism update` removes that background job and
+keeps its history in `~/.100xprism/token-economics/`. prism-ledger imports it on its first scan.
+Nothing collects usage in between, so install prism-ledger soon: Claude Code deletes transcripts
+after 30 days by default. `100xprism uninstall --purge` deletes the old history.
 
-Prices come from `scripts/pricing.py`, a dated catalog with source links. Unknown model
-IDs fall back to a default rate; the dashboard reports the share of spend priced that
-way. Cursor chats, `state.vscdb` and legacy `.txt` transcripts are not read.
+Not carried over: daily and weekly budgets with notifications, GitHub PR insights, the
+pair-loop runs table, `--oneline`, and running on Windows.
 
-### macOS: background collection
+### Pair-loop spending limit
 
-`install` adds a LaunchAgent that runs once a minute and at login, then exits. It needs
-Node 18+ (installs via `curl` without Node skip it until you install Node and rerun
-`install.sh` or `update.sh`).
-
-- Data lives in a private SQLite store under `~/.100xprism/token-economics/current/`.
-  The first run scans all transcripts; later runs parse only newly appended records.
-  Totals survive deleted transcripts.
-- The store is local to this machine. To keep it beyond a reinstall, or to combine it with
-  100xprism-factory spend, use [prism-ledger](https://github.com/rajitsaha/100xprism-factory/tree/main/prism-ledger).
-  It reads `token-economics.sqlite3` read-only and copies session tokens by day and model
-  into your own Postgres database, or into a portal shared by your machines or team
-  ([setup](https://github.com/rajitsaha/100xprism-factory/blob/main/docs/portal-connect.md)).
-  Nothing is sent unless you configure it.
-- The page shows the latest snapshot immediately and polls every 30 seconds.
-- The dashboard opens on **All time** unless you saved another window. Diagnostics
-  lists every active day in that window, and **Available history by tool** shows each
-  source's first and latest metered dates, so a shorter Claude history is
-  distinguishable from missing Codex history. Claude Code deletes transcripts after
-  30 days by default: anything already collected stays, but transcripts removed before
-  the first collection cannot be reconstructed.
-- The server needs a per-launch token (`100xprism tokens` opens the right URL), checks
-  CSRF tokens on changes, and exits after 10 minutes without traffic.
-- `100xprism tokens --verify-history` runs the daily integrity pass by hand (at most
-  32 MiB of history per run).
-- `100xprism uninstall` stops collection and keeps history; `uninstall --purge` deletes
-  it. Removing the npm package alone leaves the collector running.
-
-**Content search (opt-in).** `100xprism tokens --enable-content-search` indexes your
-prompts and the assistant's prose with SQLite FTS5 — no embeddings, no network. Tool
-output and file contents are excluded; records over 1 MiB are skipped.
-`--disable-content-search` removes indexed text from the databases (older filesystem
-backups may still hold it).
-
-**Linux and Windows** compute reports on demand when you run `100xprism tokens` and
-print "Background token economics is coming soon for this platform." The background and
-content-search flags do nothing there.
-
-### What the dashboard shows
-
-The Economics view keeps three layers apart:
-
-1. **Token economics** — tokens and estimated list-price spend (input, output, cache
-   read, cache write), a startup-bloat meter, by project, model, day, session and skill.
-2. **Observable delivery** — commits, merged PRs, releases, files and churn from git,
-   with the share of spend that could be attributed. Non-git directories use a labeled
-   file-modification-time estimate.
-3. **Business value** — **Not measured** until you connect an outcome source (adoption,
-   revenue, incidents avoided, verified time saved).
-
-`$/PR` and `$/commit` are delivery unit costs from attributed spend only — not ROI and
-not a performance score. Also shown: main-vs-subagent split, pair-loop run costs,
-lifetime cache savings, and ranked offline recommendations.
-
-The page defaults to a light theme matching the documentation site, with a
-persisted light/dark toggle; tables scroll horizontally on narrow screens and
-motion respects `prefers-reduced-motion`.
-
-### Budgets
-
-Add to `~/.100xprism/config.json`; every key defaults to `null` (off):
+Add to `~/.100xprism/config.json`. The default is no limit, or $5 when the coder is `pi`:
 
 ```json
 {
-  "budget": { "daily_usd": 25, "weekly_usd": 150, "per_run_usd": null }
+  "budget": { "per_run_usd": 10 }
 }
 ```
 
-You get a budget bar, a `⚠`/`‼` marker in `--oneline`, and an OS notification the first
-time a period crosses 80% and 100%.
-
-### GitHub PR insights (opt-in)
-
-With `gh auth login` done, add:
-
-```json
-{
-  "github": {
-    "enabled": true,
-    "users": ["octocat"],
-    "repos": ["acme/example-service"],
-    "max_repos": 12,
-    "max_prs_per_repo": 30,
-    "max_pr_file_fetches_per_repo": 3,
-    "max_user_repos_per_user": 20
-  }
-}
-```
-
-The dashboard then fetches PRs for your local GitHub remotes plus these users and repos:
-status, author, comments, churn, and (sampled) file detail, cached for 30 minutes. On
-macOS the fetch runs only when you click **Fetch GitHub insights**; scheduled collection
-never calls GitHub.
+`/pair-loop` warns at 80% and stops at 100%. It also stops if a limit is set but prism-ledger
+cannot measure the spend. The figure covers each session's sub-agents.
 
 To shrink spend rather than measure it, see [token-optimization.md](token-optimization.md).
 
@@ -592,7 +514,8 @@ To shrink spend rather than measure it, see [token-optimization.md](token-optimi
 | Codex skill not appearing | Restart Codex, run `/skills`, check `.agents/skills/<slug>/SKILL.md` exists |
 | Codex hook not running | Emit with `PRISM_HOOKS=1`, then trust it in `/hooks` |
 | Claude Code plugin not active | Check `enabledPlugins` in `~/.claude/settings.json`, restart Claude Code |
-| Dashboard URL shows unauthorized (macOS) | Open it with `100xprism tokens`, which adds the access token |
+| `100xprism tokens` says prism-ledger is not installed | `uv tool install prism-ledger && prism-ledger service install` (macOS, Linux) |
+| `/pair-loop` stops with `"level": "unknown"` | A spending limit is set but cannot be checked: install or update prism-ledger, or remove `budget.per_run_usd` |
 
 ---
 

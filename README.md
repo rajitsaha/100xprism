@@ -10,7 +10,7 @@
 
 </div>
 
-**68 modules**: 28 slash commands (`/gate`, `/commit`, `/pr`, `/push`, `/release`, `/test`, …) and 40 auto-trigger skills (task-triggered playbooks for marketing, SEO, design and more), plus opt-in enforcing hooks, 2 Claude Code plugins, project and CI templates, and a local token-spend dashboard. Only 12 core workflows sit in your context by default; the rest load on demand. [All features →](https://github.com/rajitsaha/100xprism/blob/main/docs/FEATURES.md)
+**68 modules**: 28 slash commands (`/gate`, `/commit`, `/pr`, `/push`, `/release`, `/test`, …) and 40 auto-trigger skills (task-triggered playbooks for marketing, SEO, design and more), plus opt-in enforcing hooks, 2 Claude Code plugins, project and CI templates, and token-spend reports through [prism-ledger](https://github.com/rajitsaha/100xprism-factory/tree/main/prism-ledger). Only 12 core workflows sit in your context by default; the rest load on demand. [All features →](https://github.com/rajitsaha/100xprism/blob/main/docs/FEATURES.md)
 
 ## Prerequisites
 
@@ -18,7 +18,8 @@
 |---|---|---|
 | Node.js 18+ and npm | The installer | `brew install node` |
 | Git | The toolkit lives in a clone at `~/100xprism` | `brew install git` |
-| Python 3.10+ | Token-usage collection | `brew install python` |
+| Python 3.10+ | Generates the files for each tool; runs the hooks and `/pair-loop` | `brew install python` |
+| prism-ledger | Optional: token reports and the `/pair-loop` spending limit (macOS, Linux) | `uv tool install prism-ledger && prism-ledger service install` |
 | Bun | Only for the optional claude-mem plugin | `brew install oven-sh/bun/bun` |
 | An AI coding tool | Claude Code, Cursor, Codex, Pi or Hermes | |
 
@@ -45,7 +46,18 @@ uv tool install 100xprism-factory          # or: npm install -g 100xprism-factor
 100xprism-factory install                  # installs or updates all three tools, and starts collecting usage
 ```
 
-After Factory 0.5.0, `install` asks where usage history should live: on this machine only (`--local`), or in a central portal shared by your machines or team (`--portal https://<portal>`). It collects locally first and uploads once you sign in. Factory needs macOS or Linux and a running Docker. To send usage only, without Factory or Docker, follow [Connect machines and people to the portal](https://github.com/rajitsaha/100xprism-factory/blob/main/docs/portal-connect.md).
+`install` asks where usage history should live: on this machine only (`--local`), or in a central portal shared by your machines or team (`--portal https://<portal>`). It collects locally first and uploads once you sign in. Factory needs macOS or Linux and a running Docker.
+
+For usage history without Factory or Docker, install only prism-ledger:
+
+```bash
+uv tool install prism-ledger && prism-ledger service install   # once per machine
+100xprism tokens                  # open the dashboard
+100xprism tokens --print          # tokens per AI tool, in the terminal
+100xprism value                   # what shipped from this folder, from git
+```
+
+To send it to a portal, follow [Connect machines and people to the portal](https://github.com/rajitsaha/100xprism-factory/blob/main/docs/portal-connect.md).
 
 ## Update
 
@@ -79,7 +91,6 @@ npm rm -g 100xprism                # last: npm's own hook only cleans up a littl
 | Symptom | Fix |
 |---|---|
 | `command not found: 100xprism` | `npm install -g 100xprism`; with mise, also `mise reshim node` |
-| `npm warn install-scripts … had install scripts blocked` | Harmless: run `100xprism install` (or `update`), which does the same setup. Or `npm install -g --allow-scripts=100xprism 100xprism` |
 | `update` prints `Skipped.` | No terminal to answer its prompt: `~/100xprism/update.sh --yes` |
 | `Refusing update: ~/100xprism has … changes` | Keep them: `git -C ~/100xprism stash -u`; discard: `git -C ~/100xprism reset --hard && git -C ~/100xprism clean -fd`. Then rerun |
 | Slash command not recognized | Restart the AI tool. Catalog modules run as `/100x <slug>`, or install them all with `100xprism optimize --skills=profile` |
@@ -87,9 +98,9 @@ npm rm -g 100xprism                # last: npm's own hook only cleans up a littl
 | `SessionStart:startup hook error` | A legacy hook: `100xprism audit --fix` |
 | `source: no such file: …/100xprism/shell/aliases.sh` | A legacy shell-profile line: `100xprism uninstall`, or delete the line |
 | `/gate` fails at the Docker step | The repo has a `Dockerfile`: start Docker Desktop |
-| `git commit` blocked by a hook | The enforcing hook wants a passing `/gate` on the current tree: run `/gate`, then commit |
+| `git commit` blocked by a hook | The enforcing hook wants a passing `/gate` for the files as they are now: run `/gate`, then commit |
 | Codex skill or hook missing | Restart Codex, check `/skills`; hooks need `PRISM_HOOKS=1` at `init`, then trust them in `/hooks` |
-| Dashboard says unauthorized | Open it with `100xprism tokens`, which adds the access token |
+| `100xprism tokens` says prism-ledger is not installed | `uv tool install prism-ledger && prism-ledger service install` (macOS, Linux) |
 
 More: [usage guide › Troubleshooting](https://github.com/rajitsaha/100xprism/blob/main/docs/USAGE.md#troubleshooting).
 
@@ -98,7 +109,7 @@ More: [usage guide › Troubleshooting](https://github.com/rajitsaha/100xprism/b
 | Doc | What it covers |
 |---|---|
 | [Features](https://github.com/rajitsaha/100xprism/blob/main/docs/FEATURES.md) | Every module and slash command, context modes, how each tool receives them, skill packs, token economics |
-| [Usage guide](https://github.com/rajitsaha/100xprism/blob/main/docs/USAGE.md) | Per-tool details, project config, CI templates, the dashboard, upgrades, FAQ |
+| [Usage guide](https://github.com/rajitsaha/100xprism/blob/main/docs/USAGE.md) | Per-tool details, project config, CI templates, token spend, upgrades, FAQ |
 | [Token optimization](https://github.com/rajitsaha/100xprism/blob/main/docs/token-optimization.md) | Retention classes, modes, measuring the always-on footprint |
 | [Enforcing hooks](https://github.com/rajitsaha/100xprism/blob/main/hooks/README.md) | gate-on-commit, secret scan, and their switches |
 | [Architecture](https://github.com/rajitsaha/100xprism/blob/main/docs/v2-refactor.md) | Why modules replaced workflows + skills |
@@ -110,7 +121,7 @@ More: [usage guide › Troubleshooting](https://github.com/rajitsaha/100xprism/b
 | Doc | What it covers |
 |---|---|
 | [100xPrism Factory](https://github.com/rajitsaha/100xprism-factory) | Plan-to-release automation, and the one-stop installer |
-| [prism-ledger](https://github.com/rajitsaha/100xprism-factory/tree/main/prism-ledger) | Long-term usage history and the combined dashboard |
+| [prism-ledger](https://github.com/rajitsaha/100xprism-factory/tree/main/prism-ledger) | Token scanning, prices, usage history and the dashboard |
 | [Connect machines and people](https://github.com/rajitsaha/100xprism-factory/blob/main/docs/portal-connect.md) | One portal for several machines or a team |
 | [Website](https://rajitsaha.github.io/100xprism/) | All three tools in one place |
 

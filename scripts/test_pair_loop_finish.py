@@ -6,6 +6,9 @@ import sys
 import tempfile
 import unittest
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from test_support import NO_LEDGER  # noqa: E402
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCRIPT = os.path.join(HERE, "pair-loop.py")
 
@@ -24,7 +27,7 @@ class TestPairLoopFinish(unittest.TestCase):
             f.write("x")
         git(self.repo, "add", "a.txt")
         git(self.repo, "commit", "-q", "-m", "init")
-        self.env = dict(os.environ, HOME=tempfile.mkdtemp())
+        self.env = dict(os.environ, HOME=tempfile.mkdtemp(), PATH=NO_LEDGER)
 
     def _run(self, *args):
         return subprocess.run([sys.executable, SCRIPT, *args], cwd=self.repo,

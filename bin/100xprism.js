@@ -13,9 +13,9 @@ Commands:
   optimize   Apply the lean context policy (slim compatibility successor)
   audit      Inventory standing context and drift; --fix repairs dead hooks, v1 leftovers, missing catalog
   hermes     Install/refresh modules as Hermes/OpenClaw skills (auto-runs in install/update when Hermes is detected)
-  tokens     Start/open the AI economics dashboard
+  tokens     Open the token spend dashboard (from prism-ledger)
   dashboard  Alias for tokens
-  value      Print value report for a directory
+  value      Report what shipped from a directory (from prism-ledger)
   uninstall  Remove skills, aliases, hooks, catalog, links (--projects, --purge for more)
 
 Examples:
@@ -28,12 +28,8 @@ Examples:
   100xprism slim --skills=must    # most aggressive; --skills=all reverts
   100xprism audit --json           # machine-readable standing-context estimate
   100xprism optimize --all-projects
-  100xprism install --no-open    # macOS: skip opening the dashboard after install
-  100xprism tokens               # start and open dashboard
-  100xprism tokens --no-open      # serve without opening browser
-  100xprism tokens --verify-history  # bounded local integrity maintenance (macOS)
-  100xprism tokens --enable-content-search  # opt in to local prompt/prose search
-  100xprism tokens --disable-content-search # scrub indexed text from retained history
+  100xprism tokens               # open the dashboard
+  100xprism tokens --json --tool codex  # usage by session as JSON
   100xprism value                 # report shipped outcomes for cwd
   100xprism uninstall
 `.trimStart()
@@ -56,21 +52,9 @@ switch (cmd) {
   case 'optimize': require('../lib/slim').run(args);    break
   case 'audit': require('../lib/audit').run(args); break
   case 'hermes':  require('../lib/hermes').run();      break
-  case 'usage-economics': {
-    const { spawnSync } = require('node:child_process')
-    const { resolve } = require('node:path')
-    const result = spawnSync('python3', [resolve(__dirname, '../scripts/pricing.py')], { stdio: 'inherit' })
-    if (result.error) {
-      console.error(result.error.message)
-      process.exitCode = 1
-    } else {
-      process.exitCode = result.status ?? 1
-    }
-    break
-  }
   case 'tokens':
-  case 'dashboard': require('../lib/tokens').runDashboard(args); break
-  case 'value': require('../lib/tokens').runValue(args); break
+  case 'dashboard': require('../lib/ledger').runTokens(args); break
+  case 'value': require('../lib/ledger').runValue(args); break
   case 'uninstall': require('../lib/uninstall').run(args); break
   default:
     process.stdout.write(HELP)

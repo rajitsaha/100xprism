@@ -92,88 +92,18 @@ Capture the PR number and URL from the output.
 
 ## Phase 5 — AI Review
 
-Review the full diff and post findings as a PR comment.
+Review the PR once, with your tool's own review, and post the findings on it: `/code-review <PR_NUMBER> --comment` in Claude Code, `codex review --base "$DEFAULT_BRANCH"` in Codex. If it has none, read `git diff "$DEFAULT_BRANCH"...HEAD` yourself.
 
-### What to review
+Also check what a general review cannot know:
 
-```bash
-# Get the full diff for review
-git diff "$DEFAULT_BRANCH"...HEAD
-```
+- The diff does what the title and description say, and nothing they leave out.
+- New behaviour has a test that would fail without it.
+- Breaking changes to APIs, schemas, config or defaults are called out in the description.
 
-Analyze the diff across 5 categories:
-
-**1. Code quality**
-- Clean code, naming, complexity, DRY, dead code
-- Large functions or files that need splitting
-- Unclear logic that needs comments
-
-**2. Spec compliance**
-- Does the code match the PR title and description
-- Are all claimed changes actually present
-- Are there unclaimed changes (scope creep)
-
-**3. Security**
-- SQL injection, XSS, command injection risks
-- Hardcoded secrets, API keys, tokens
-- Authentication and authorization gaps
-- OWASP top 10 patterns
-
-**4. Test coverage**
-- Are new code paths tested
-- Are edge cases covered
-- Test quality — do tests verify behavior or just mock everything
-
-**5. Breaking changes**
-- API signature changes (added/removed/changed parameters)
-- Database schema changes
-- Configuration changes
-- Removed or renamed exports
-- Changed default behavior
-
-### Post review as PR comment
+If the review did not post itself, post it, with a file and line for each finding and what must be fixed before merge first:
 
 ```bash
-gh pr comment <PR_NUMBER> --body "<review content>"
-```
-
-**Review format:**
-
-```markdown
-## 100x Dev — AI Review
-
-### Summary
-[1-2 sentence overall assessment]
-
-### Findings
-
-#### Critical (must fix before merge)
-- [file:line] [description]
-
-#### Important (should fix)
-- [file:line] [description]
-
-#### Minor (consider fixing)
-- [file:line] [description]
-
-### Checklist
-- [ ] All critical findings addressed
-- [ ] Tests cover new code paths
-- [ ] No secrets in diff
-- [ ] No breaking changes (or documented)
-
-### Verdict: ✅ APPROVE / ⚠️ CHANGES REQUESTED / ❌ BLOCK
-```
-
-If no issues found:
-
-```markdown
-## 100x Dev — AI Review
-
-### Summary
-Clean implementation. No issues found.
-
-### Verdict: ✅ APPROVE
+gh pr comment <PR_NUMBER> --body "<findings, or: No issues found.>"
 ```
 
 ---

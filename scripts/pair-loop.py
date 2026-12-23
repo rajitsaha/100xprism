@@ -14,6 +14,7 @@ import argparse
 import glob
 import json
 import os
+import re
 import subprocess
 import sys
 import uuid
@@ -24,10 +25,12 @@ import run_manifest  # noqa: E402
 import handoff  # noqa: E402
 import reviewer  # noqa: E402
 import _config  # noqa: E402
-import _budget  # noqa: E402
-import adapters.claude_code as claude_code  # noqa: E402
-import adapters.codex as codex  # noqa: E402
-import adapters.pi as pi  # noqa: E402
+import _ledger  # noqa: E402
+
+CLAUDE_PROJECTS = os.path.join(os.path.expanduser("~"), ".claude", "projects")
+CODEX_SESSIONS = os.path.join(os.path.expanduser("~"), ".codex", "sessions")
+PI_SESSIONS = os.path.join(os.path.expanduser("~"), ".pi", "agent", "sessions")
+WARN_FRACTION = 0.8  # of the per-run limit
 
 
 def _git_dirty(cwd):
@@ -99,21 +102,31 @@ def cmd_budget_check(args):
     manifest = run_manifest.load_manifest(args.run)
     full = _config.load_config()
     per_run = _effective_per_run_usd(full)
-    summaries = claude_code.scan(verbose=False) + codex.scan(verbose=False) + pi.scan(verbose=False)
-    cost = run_manifest.run_cost(manifest, summaries)
-    _, level = _budget.status_for(cost["total"], per_run)
-    print(json.dumps({"level": level, "spent": cost["total"], "limit": per_run}))
+    try:
+        spent = _ledger.run_cost(manifest)["total"]
+    except _ledger.Unavailable as exc:
+        # A limit that cannot be checked must stop the loop, not pass as $0 spent.
+        print(json.dumps({"level": "unknown" if per_run else None, "spent": None,
+                          "limit": per_run, "reason": str(exc)}))
+        sys.exit(2 if per_run else 0)
+    level = None
+    if per_run and spent >= per_run:
+        level = "alert"
+    elif per_run and spent >= per_run * WARN_FRACTION:
+        level = "warn"
+    print(json.dumps({"level": level, "spent": spent, "limit": per_run}))
     sys.exit(2 if level == "alert" else 0)
 
 
-CLAUDE_PROJECTS = os.path.join(os.path.expanduser("~"), ".claude", "projects")
+def _mangle_path(path):
+    """The folder name Claude Code uses under ~/.claude/projects for a working directory."""
+    return re.sub(r"[^A-Za-z0-9]", "-", path)
 
 
 def _guess_current_claude_session(cwd):
     """Best-effort: the most-recently-modified transcript file for this cwd's
     mangled project dir, at the moment this is called."""
-    import _value
-    mangled = _value.mangle_path(os.path.abspath(cwd))
+    mangled = _mangle_path(os.path.abspath(cwd))
     proj_dir = os.path.join(CLAUDE_PROJECTS, mangled)
     files = glob.glob(os.path.join(proj_dir, "*.jsonl"))
     if not files:
@@ -125,7 +138,7 @@ def _guess_current_claude_session(cwd):
 def _guess_current_codex_session(before_mtimes):
     """Best-effort: a Codex rollout file that appeared/changed after
     `before_mtimes` was snapshotted (see cmd_review)."""
-    paths = glob.glob(os.path.join(codex.SOURCE_DIR, "**", "*.jsonl"), recursive=True)
+    paths = glob.glob(os.path.join(CODEX_SESSIONS, "**", "*.jsonl"), recursive=True)
     newest, newest_mtime = None, 0
     for p in paths:
         try:
@@ -150,7 +163,7 @@ def _guess_current_codex_session(before_mtimes):
 
 def _guess_current_pi_session(before_mtimes):
     """Newest Pi session jsonl that appeared/changed after `before_mtimes`."""
-    paths = glob.glob(os.path.join(pi.SOURCE_DIR, "**", "*.jsonl"), recursive=True)
+    paths = glob.glob(os.path.join(PI_SESSIONS, "**", "*.jsonl"), recursive=True)
     newest, newest_mtime = None, 0
     for p in paths:
         try:
@@ -175,36 +188,19 @@ def _guess_current_pi_session(before_mtimes):
     return os.path.splitext(os.path.basename(newest))[0]
 
 
-def _dominant_model(by_model):
-    """Best-effort dominant model for a transcript's by_model breakdown: the
-    model with the most input+output tokens, excluding the 'unknown'
-    placeholder both adapters use when a line carries no model field."""
-    candidates = {m: v for m, v in (by_model or {}).items() if m and m != "unknown"}
-    if not candidates:
-        return None
-    return max(candidates, key=lambda m: candidates[m].get("input", 0) + candidates[m].get("output", 0))
-
-
-def _resolve_session_model(tool, session_id, claude_summaries, codex_summaries,
-                           pi_summaries=None):
-    """Best-effort: the dominant model a given tool+session_id actually ran
-    with, from already-scanned transcript summaries. None whenever the model
-    can't be established.
-    """
-    if not session_id:
-        return None
-    if tool == "claude":
-        summaries = claude_summaries
-    elif tool == "codex":
-        summaries = codex_summaries
-    elif tool == "pi":
-        summaries = pi_summaries or []
-    else:
-        return None
-    for s in summaries:
-        if s.get("session_id") == session_id:
-            return _dominant_model(s.get("by_model"))
-    return None
+def _session_models(cwd, rounds):
+    """({session_id: model}, reason): what each round's session ran on. `reason` is set instead
+    of a model map when that could not be found out."""
+    if not all(r.get("session_id") for r in rounds):
+        return {}, "a session log could not be identified"
+    try:
+        sessions = _ledger.run_cost({"cwd": cwd, "rounds": rounds})["sessions"]
+    except _ledger.Unavailable as exc:
+        return {}, str(exc)
+    models = {sid: (row or {}).get("model") for sid, row in sessions.items()}
+    if not all(models.get(r["session_id"]) for r in rounds):
+        return models, "a session log names no model"
+    return models, None
 
 
 def cmd_coder_done(args):
@@ -309,8 +305,8 @@ def cmd_review(args):
             return r.stdout
 
     codex_before = {p: os.path.getmtime(p) for p in
-                    glob.glob(os.path.join(codex.SOURCE_DIR, "**", "*.jsonl"), recursive=True)} \
-        if os.path.isdir(codex.SOURCE_DIR) else {}
+                    glob.glob(os.path.join(CODEX_SESSIONS, "**", "*.jsonl"), recursive=True)} \
+        if os.path.isdir(CODEX_SESSIONS) else {}
 
     fallback_models = _config.load_config()["pair_loop"].get("fallback_models", {})
 
@@ -383,21 +379,20 @@ def cmd_review(args):
     # unpinned same-vendor fallback or a plain coder==reviewer misconfig — an
     # APPROVED verdict from one must not pass silently. Only worth the scan
     # when the verdict is APPROVED; a CHANGES_REQUESTED round has nothing to
-    # refuse. Both models must actually resolve (see _resolve_session_model) —
-    # unknown is never treated as "safe", but it also can't be treated as a
-    # conflict.
-    same_model_conflict = None
+    # refuse. A model that could not be found is not a conflict, but it is not
+    # proof of independence either: the reason is recorded and shown.
+    same_model_conflict = unverified = None
     if verdict == "APPROVED":
         coder_rounds = [r for r in manifest["rounds"] if r["role"] == "coder"]
-        coder_round = coder_rounds[-1] if coder_rounds else None
-        if coder_round is not None:
-            claude_summaries = claude_code.scan(verbose=False)
-            codex_summaries = codex.scan(verbose=False)
-            pi_summaries = pi.scan(verbose=False)
-            coder_model = _resolve_session_model(coder_round.get("tool"), coder_round.get("session_id"),
-                                                 claude_summaries, codex_summaries, pi_summaries)
-            reviewer_model = _resolve_session_model(actual_tool, session_id,
-                                                    claude_summaries, codex_summaries, pi_summaries)
+        if not coder_rounds:
+            unverified = "no coder round was recorded"
+        else:
+            rounds = [{"role": "coder", "tool": coder_rounds[-1].get("tool"),
+                       "session_id": coder_rounds[-1].get("session_id")},
+                      {"role": "reviewer", "tool": actual_tool, "session_id": session_id}]
+            models, unverified = _session_models(cwd, rounds)
+            coder_model = models.get(rounds[0]["session_id"])
+            reviewer_model = models.get(session_id)
             if coder_model and reviewer_model and coder_model == reviewer_model:
                 same_model_conflict = coder_model
                 manifest["reviewer_same_model_conflict"] = coder_model
@@ -410,6 +405,7 @@ def cmd_review(args):
                              "reviewer vendor/model) that differs from the coder's."),
                 }]
 
+    manifest["independence_unverified"] = unverified
     round_ = run_manifest.add_round(manifest, "reviewer", actual_tool, session_id=session_id)
     run_manifest.close_round(manifest, round_, findings=len(findings), verdict=verdict)
     handoff.append_reviewer_round(os.path.join(cwd, handoff.HANDOFF_FILENAME),
@@ -418,7 +414,8 @@ def cmd_review(args):
                       "fallback_used": result.fallback_used,
                       "reviewer_tool": result.tool,
                       "reviewer_model": result.model,
-                      "same_model_conflict": same_model_conflict}))
+                      "same_model_conflict": same_model_conflict,
+                      "independence_unverified": unverified}))
 
 
 def render_review_summary(manifest):
@@ -502,6 +499,13 @@ def render_review_summary(manifest):
             "transcripts, and its approval was overridden to "
             "`CHANGES_REQUESTED` rather than counted as an independent "
             "second opinion — see the round list below.",
+            "",
+        ]
+
+    if manifest.get("independence_unverified"):
+        lines += [
+            "> ⚠️ **Models not compared.** pair-loop could not check that the coder and the "
+            f"reviewer ran on different models: {manifest['independence_unverified']}",
             "",
         ]
 

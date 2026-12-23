@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """PreToolUse(Bash) — block `git commit` / `git push` unless /gate passed.
 
-Turns the headline promise "nothing ships without passing the gate" from honor-system
-prose into enforcement. /gate records a pass for the current tree (hooks/gate-pass.py);
-this hook recomputes that fingerprint at commit time and blocks if it doesn't match.
+/gate records a pass for the exact content it checked (hooks/gate-pass.py). At commit time
+this hook compares the working tree with those passes; at push time it compares HEAD, which
+is what a push sends. It judges the repository the git command targets, not the session's.
 
-Exit 0 = allow (not a commit/push, not a git repo, or gate passed for this exact tree).
+Exit 0 = allow (not a commit/push, not a git repo, or the gate passed for this content).
 Exit 2 = block with an explanation Claude sees.
 """
 from __future__ import annotations
@@ -16,51 +16,46 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 from hooklib import (  # noqa: E402
-    allow, block, event_cwd, gate_state_token, git, read_cache, read_event, repo_root, tool_input,
+    allow, block, event_cwd, gate_state_token, git_calls, head_token, read_cache, read_event,
+    repo_root, tool_input,
 )
 
-# A `git ... commit` or `git ... push` invocation anywhere in the command line.
-# Tolerates global flags (`git -C dir commit`, `git --no-pager push`).
-_COMMIT_OR_PUSH = re.compile(r"\bgit\b[^&|;\n]*?\b(commit|push)\b")
-# Read-only / safe git subcommands that happen to contain the word, e.g.
-# `git log --grep=commit` or `git config push.default` — never gated.
-_SAFE_PREFIX = re.compile(r"\bgit\b\s+(?:-\S+\s+)*(log|show|config|help|diff|status|remote|branch)\b")
 
-
-def is_commit_or_push(cmd: str) -> bool:
-    if not _COMMIT_OR_PUSH.search(cmd):
-        return False
-    # If the only git invocation is a clearly read-only one, don't gate.
-    if _SAFE_PREFIX.search(cmd) and not re.search(r"\bgit\b\s+(?:-\S+\s+)*(commit|push)\b", cmd):
-        return False
-    return True
+def gated_calls(cmd: str, cwd: str) -> list[tuple[str, str]]:
+    if not re.search(r"\bgit\b", cmd):
+        return []
+    try:
+        calls = git_calls(cmd, cwd)
+    except ValueError:  # unbalanced quotes: go by the words, and err towards checking
+        calls = [(m, cwd) for m in re.findall(r"\bgit\b[^&|;\n]*?\s(commit|push)\b", cmd)]
+    return [(sub, where) for sub, where in calls if sub in ("commit", "push")]
 
 
 def main() -> int:
     event = read_event()
     cmd = tool_input(event).get("command", "")
-    if not isinstance(cmd, str) or not is_commit_or_push(cmd):
+    if not isinstance(cmd, str):
         return allow()
 
-    cwd = event_cwd(event)
-    root = repo_root(cwd)
-    if not root:
-        return allow()  # not a git repo — nothing to gate
-
-    # `git commit --amend` with no tree change, and pushes, are still subject to the
-    # gate: the cache is keyed on HEAD+tree so a fresh pass is always required.
-    token = gate_state_token(root)
-    cached = read_cache()
-    if cached and cached == token:
-        return allow()
-
-    head = git(["rev-parse", "--short", "HEAD"], root).stdout.strip() or "(no commits)"
-    return block(
-        "⛔ 100xprism gate hook: the quality gate has not passed for the current tree.\n"
-        f"   repo: {root}  @ {head}\n"
-        "   Run /gate and let ALL gates pass, then retry the commit/push.\n"
-        "   (/gate records a pass for the exact tree state; any later edit re-arms this block.)"
-    )
+    passed = set(read_cache())
+    committing: set[str] = set()  # commit and push in one line: HEAD is about to become the working tree
+    for sub, where in gated_calls(cmd, event_cwd(event)):
+        root = repo_root(where)
+        if not root:
+            continue  # not a git repo — nothing to gate
+        if sub == "commit":
+            committing.add(root)
+        token = gate_state_token(root) if root in committing else head_token(root)
+        if token and token in passed:
+            continue
+        what = "these files" if root in committing else "the commit you are pushing"
+        return block(
+            f"⛔ 100xprism gate hook: the quality gate has not passed for {what}.\n"
+            f"   repo: {root}\n"
+            "   Run /gate and let ALL gates pass, then retry the commit/push.\n"
+            "   (Any edit after a pass needs a new one. Staging and committing do not.)"
+        )
+    return allow()
 
 
 if __name__ == "__main__":

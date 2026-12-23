@@ -1,8 +1,8 @@
 ---
 name: gate
-description: Run the pre-commit quality gate: test coverage, security scan, local build, plus Docker and cloud checks when applicable. Use before any commit or push; a failing gate blocks both.
+description: Run the pre-commit quality gate (test coverage, security scan, local build, plus Docker and cloud checks when applicable). Use before any commit or push; a failing gate blocks both.
 category: quality
-tier: core
+tier: on-demand
 slash_command: /gate
 ---
 
@@ -18,7 +18,7 @@ Gate 1 (the coverage loop) is the long pole — start it first and let it finish
 { "gate": "security", "status": "passed|failed|skipped", "severity": "critical|high|none", "findings": ["..."] }
 ```
 
-The parent **reduces** the verdicts into the summary below: any `failed` with critical/high severity ⇒ overall FAILED. Cache each verdict keyed on the **tree hash** (`git write-tree` + clean-tree check) — the same key the `gate-pass.py` token uses (see *Record the pass*) — so a re-run on an unchanged tree reuses the verdict. Never reuse a verdict across a changed tree.
+The parent **reduces** the verdicts into the summary below: any `failed` with critical/high severity ⇒ overall FAILED. Never reuse a verdict after a file has changed.
 
 ## Gate 1 — Test Coverage (≥ 95%)
 
@@ -131,10 +131,12 @@ STATUS: ✅ ALL GATES PASSED — safe to commit | ❌ GATE FAILED — fix issues
 
 ## Record the pass (enables the gate-on-commit hook)
 
-**Only when the summary shows ALL GATES PASSED**, record the pass so the optional `gate-on-commit` hook will allow the next commit/push:
+Finish by running the checks that gate this project through `gate-pass.py`, one quoted command each. Use the project's own test, security and build commands from the gates above:
 
 ```bash
-python3 ~/100xprism/hooks/gate-pass.py 2>/dev/null || true
+python3 ~/100xprism/hooks/gate-pass.py -- "npm test" "npm audit --audit-level=high" "npm run build"
 ```
 
-This writes a token for the **current tree state** (HEAD + tracked diff + untracked files) to `~/.100xprism/gate-cache`; any later edit invalidates it and re-arms the gate. If a gate **failed**, do NOT run this — leave the cache stale so the commit stays blocked.
+It runs each command and records a pass only if all of them exit 0 and none changed a file. To avoid running a slow suite twice, use this as the way you run it. Do not pass a stand-in such as `true`: if a gate has no command, say so in the summary instead.
+
+The pass covers exactly the files that were checked, untracked ones included. Staging and committing them keeps it valid, so it also covers the push; any edit needs a new pass.

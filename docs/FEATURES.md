@@ -8,13 +8,13 @@ Everything 100xPrism installs and how each AI tool receives it. Install, update,
 |---|---|
 | **68 modules** | 28 slash commands + 40 auto-trigger skills (task-triggered playbooks: marketing, SEO, CRO, design) |
 | **Quality gate** | `/gate`: tests ≥ 95% coverage, security, build, plus Docker and cloud checks when they apply |
-| **Enforcing hooks** (opt-in) | Block `git commit`/`git push` until `/gate` passes on the current tree; block obvious hard-coded secrets |
+| **Enforcing hooks** (opt-in) | Block `git commit`/`git push` until `/gate` passes for those files; block obvious hard-coded secrets |
 | **2 Claude Code plugins** | GitHub and security guidance. Other plugins are listed as recommendations, never installed silently |
 | **`/db`** | One interface to 7 engines: Postgres, Cloud SQL, Snowflake, Databricks, Athena, Presto, Oracle |
 | **`/connect`** | Install and authenticate 27 SaaS CLIs (GitHub, AWS, Stripe, Supabase, …) from `.env` |
 | **4 project templates** | node-fullstack · node-frontend · python-api · docker-compose, copied to `~/100x-templates/` |
 | **CI templates** | GitHub Actions: lint, real-DB tests, E2E (`ci.yml`) and tag-triggered publishing (`release.yml`) |
-| **Token economics** | A local dashboard of token spend, cost and delivered work across Claude Code, Codex, Cursor, Pi and Antigravity |
+| **Token economics** | Token spend, cost and delivered work across your AI tools, from [prism-ledger](https://github.com/rajitsaha/100xprism-factory/tree/main/prism-ledger) |
 
 ## Lean by default: what sits in your context
 
@@ -147,7 +147,7 @@ your next `100xprism update`).
 Claude Code plugins are Claude-only. Use Codex `/plugins` for Codex-native plugins.
 
 **Windows:** `install`, `init` and `update` work natively for Claude Code, Cursor and
-Codex. Pi, Hermes, and background token collection need macOS or Linux (WSL works).
+Codex. Pi, Hermes, and token reports need macOS or Linux (WSL works).
 
 ## Optional vendor skill packs
 
@@ -167,39 +167,22 @@ serving, vector search).
 
 ## Token, delivery & value economics
 
-Agents spend real money. The dashboard keeps three questions apart: **what did it cost**,
-**what was delivered**, and **what was it worth** — the last stays "Not measured" until
-you connect an outcome source. It never invents a value score.
+[prism-ledger](https://github.com/rajitsaha/100xprism-factory/tree/main/prism-ledger) reads the
+logs your AI tools already write, prices them, keeps the history and serves the dashboard.
+100xPrism passes these commands to it:
 
 ```bash
-100xprism tokens            # open the local dashboard (http://127.0.0.1:8787)
-100xprism tokens --print    # text summary, no server
-100xprism tokens --json     # machine-readable report (filter with --tool codex)
-100xprism value             # git delivery report for the current directory
+uv tool install prism-ledger && prism-ledger service install   # once; macOS and Linux
+
+100xprism tokens                       # open the dashboard
+100xprism tokens --json --tool codex   # usage by session as JSON
+100xprism value                        # what shipped from the current directory, from git
 ```
 
-- **Cost.** Claude Code and Codex record exact token counts locally; cost is priced
-  per model from a dated catalog (`scripts/pricing.py`). Pi is counted when its records
-  carry token counts. Cursor and Antigravity expose no token counts locally, so they are
-  shown as activity only, with cost `—` (never a made-up `$0`).
-- **Delivery.** Commits, merged PRs, releases and churn from git, joined to the spend
-  that could be attributed to each directory.
-- **macOS:** `install` adds a LaunchAgent that collects every minute into a private
-  SQLite store (`~/.100xprism/token-economics/`), so history survives deleted
-  transcripts. The dashboard needs a per-launch token (the command opens it for you)
-  and stops after 10 idle minutes. **Linux/Windows:** reports are computed on demand.
-- Nothing starts from your shell. Nothing leaves your machine unless you opt in to
-  GitHub PR insights or to prism-ledger.
-- **Long-term history (opt-in).** The local store lives on one machine. To keep it across
-  reinstalls and laptops, [prism-ledger](https://github.com/rajitsaha/100xprism-factory/tree/main/prism-ledger)
-  copies it, together with 100xprism-factory's usage, into a Postgres database you own
-  (Supabase or Neon) or a [central portal](https://github.com/rajitsaha/100xprism-factory/blob/main/docs/portal-connect.md)
-  shared by your machines or team, every hour, with an audit trail and a combined dashboard.
-  Set it up once from your home folder: `npm install -g 100xprism-factory@latest && 100xprism-factory install`
-  installs the latest 100xprism and prism-ledger. After Factory 0.5.0 it also asks where history should live.
+`/pair-loop` uses it too, for its spending limit and to check that the coder and the reviewer
+ran on different models. Nothing leaves your machine unless you set up a shared database.
 
-Budgets, GitHub insights, content search and every flag:
-[Usage guide › Monitoring token usage](USAGE.md#monitoring-token-usage).
+Details: [Usage guide › Monitoring token usage](USAGE.md#monitoring-token-usage).
 
 ## Common CI traps it fixes
 

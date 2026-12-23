@@ -101,5 +101,5 @@ allow-list with a note.
   is deterministic.
 - **Separate trigger accuracy from output quality.** A skill can answer well yet never
   have triggered — report both.
-- **Per-PR vs nightly.** Grade only `--changed` modules on a PR; the nightly CI run covers
-  all modules that ship evals.
+- **Grade what changed.** Use `--changed` on a PR. CI only checks that eval files are well
+  formed; it does not grade.

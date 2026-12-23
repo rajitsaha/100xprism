@@ -245,19 +245,14 @@ suggest_packs() {
   fi
 }
 
-sync_token_economics() {
-  if command -v node >/dev/null 2>&1; then
-    node -e 'const root=process.argv[1]; require(root+"/lib/token-economics").createLifecycle({stopDashboard:require(root+"/lib/dashboard").stopDashboard}).update(root,process.argv[2]||undefined)' "$REPO_DIR" "${1:-}"
-  else
-    echo "Background token collector update needs Node 18+. Existing collector retained; install Node and rerun update.sh."
-  fi
+# Releases 3.5-3.6 ran their own token collector; prism-ledger does that now.
+retire_legacy_token_job() {
+  if command -v node >/dev/null 2>&1; then node "$REPO_DIR/lib/legacy-token-job.js" || true; fi
 }
 
 if [ "$LOCAL" = "$REMOTE" ]; then
   echo -e "${GREEN}✓ Repo already up to date.${NC}"
-  if [ "$CHECK_ONLY" = false ] && [ "$(uname -s)" = Darwin ]; then
-    sync_token_economics
-  fi
+  if [ "$CHECK_ONLY" = false ]; then retire_legacy_token_job; fi
   echo ""
   echo "Syncing plugins and settings..."
   python3 "$REPO_DIR/adapters/lib/sync_plugins.py" \
@@ -318,16 +313,12 @@ fi
 
 echo ""
 
-# Stage and validate the next macOS runtime before advancing the stable checkout.
-# The job continues to resolve its owned current generation throughout the update.
-if [ "$(uname -s)" = Darwin ]; then
-  sync_token_economics origin/main
-fi
 if ! git merge --ff-only origin/main --quiet; then
-  echo "Stable clone could not fast-forward. Its files and the active token runtime were retained." >&2
+  echo "Stable clone could not fast-forward. Its files were kept." >&2
   exit 1
 fi
 echo -e "  ${GREEN}→ Pulled latest ✓${NC}"
+retire_legacy_token_job
 
 # Optional: verify GPG signature on HEAD when HUNDRED_X_VERIFY_SIGNATURES=1.
 # Requires the maintainer's public key to be imported in the user's GPG keyring.

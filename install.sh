@@ -171,8 +171,8 @@ install_shell() {
   echo -e "  ${CYAN}Or call the CLI directly:${NC}"
   echo "    100xprism update"
   echo ""
-  echo -e "  ${CYAN}AI economics dashboard:${NC}"
-  echo "    Open it anytime with:"
+  echo -e "  ${CYAN}Token spend dashboard (prism-ledger):${NC}"
+  echo "    uv tool install prism-ledger && prism-ledger service install"
   echo "    100xprism tokens"
 }
 
@@ -238,15 +238,5 @@ echo -e "    source \"$REPO_DIR/shell/aliases.sh\"  # optional aliases for this 
 echo -e "    cd your-project && ${YELLOW}100xprism init${NC}  # set up a project"
 echo ""
 
-# Direct shell installs receive the same durable macOS collector as the Node CLI.
-if [ "${PRISM_TOKEN_LIFECYCLE_DONE:-0}" != 1 ]; then
-  if [ "$(uname -s)" = Darwin ]; then
-    if command -v node >/dev/null 2>&1; then
-      node -e 'const root=process.argv[1]; require(root+"/lib/token-economics").createLifecycle({stopDashboard:require(root+"/lib/dashboard").stopDashboard}).install(root)' "$REPO_DIR"
-    else
-      echo "Background token collection needs Node 18+. Setup deferred; install Node and rerun install.sh."
-    fi
-  else
-    echo "Background token economics is coming soon for this platform."
-  fi
-fi
+# Releases 3.5-3.6 ran their own token collector; prism-ledger does that now.
+if command -v node >/dev/null 2>&1; then node "$REPO_DIR/lib/legacy-token-job.js" || true; fi

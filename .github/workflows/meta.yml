@@ -5,26 +5,24 @@ name: Meta
 
 on:
   push:
-    branches: [main, master]
+    branches: [main]
   pull_request:
 
 permissions:
   contents: read
 
+# A new push to a pull request replaces the run in progress. Runs on main always finish.
+concurrency:
+  group: meta-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# One job: every check takes seconds, and starting another runner costs more than it saves.
+# No schedule: nothing here depends on anything outside the repository.
 jobs:
-  consistency:
-    name: Consistency / drift
+  checks:
+    name: Checks and tests
     runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5  # v4.3.1
-
-      # ubuntu-latest ships python3; no setup-python action needed.
-      - name: Meta-check (counts, frontmatter, evals, version triple)
-        run: python3 scripts/meta-check.py
-
-  tests:
-    name: Generator tests
-    runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5  # v4.3.1
 
@@ -33,5 +31,26 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Run generator + adapter tests
+      # ubuntu-latest ships python3; no setup-python action needed.
+      - name: Meta-check (counts, frontmatter, evals, version triple)
+        run: python3 scripts/meta-check.py
+
+      - name: Skill evals are well formed
+        if: ${{ !cancelled() }}
+        run: python3 scripts/eval-harness.py validate --all
+
+      - name: No new trigger overlaps between skills
+        if: ${{ !cancelled() }}
+        run: python3 scripts/trigger-overlap.py --strict
+
+      - name: Generator, adapter and hook tests
+        if: ${{ !cancelled() }}
         run: node --test test/*.test.js
+
+      - name: Pair-loop script tests
+        if: ${{ !cancelled() }}
+        run: npm run test:python
+
+      - name: Always-on context budget
+        if: ${{ !cancelled() }}
+        run: npm run context:check

@@ -7,8 +7,36 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 
 ## [Unreleased]
 
+## [4.0.0] - 2026-12-23
+
+Token reports and the `/pair-loop` spending limit now need prism-ledger 0.5.0 or later: `uv tool install --upgrade prism-ledger && prism-ledger service install`.
+
+### Changed
+
+- **Token spend comes from prism-ledger.** 100xprism no longer has its own log parsers, price table, collector, history store or dashboard; they duplicated prism-ledger's. `100xprism tokens`, `dashboard` and `value` keep their names and pass the work on. Without prism-ledger they say how to install it. `update` and `install` remove the old background job and keep its history, which prism-ledger imports.
+- The gate hook compares file content instead of git state. A pass now covers the commit and its push: staging and committing no longer invalidate it, and editing an untracked file now does. A push is judged on what HEAD contains, so a commit that leaves out some of the checked files cannot be pushed. Passes for several repositories are kept at once.
+- `gate-pass.py` runs the check commands itself and records a pass only if they all succeed: `gate-pass.py -- "npm test" "npm run build"`. Called without commands, it records nothing.
+- `/commit`, `/push` and `/pr` use the AI tool's own code review instead of a long checklist of their own.
+- Cursor loads the `gate` rule when it is needed, not in every chat.
+- `/pair-loop` stops when a spending limit is set but the spend cannot be measured, and its PR summary says when the coder's and reviewer's models could not be compared. Both used to pass silently.
+
+### Removed
+
+- Daily and weekly budgets with notifications, GitHub PR insights, the pair-loop runs table, `100xprism tokens --oneline`, and `100xprism usage-economics` (now `prism-ledger price`). Token reports no longer run on Windows, which prism-ledger does not support.
+- The npm `postinstall` script.
+
+### Fixed
+
+- The pair-loop spending limit counts the coder's sub-agents. It used to miss them, so a run could cost more than its limit.
+- The gate hook checks the repository a command targets (`git -C`, `cd … &&`, worktrees), not the session's folder, and no longer blocks a command that only mentions a commit in a string or heredoc.
+- Pi loads all 13 skills. Three were skipped because their descriptions were not valid YAML.
+- The Pi extension scans the text of edits for secrets. It only scanned whole-file writes.
+- `/commit` and `/release` no longer add a co-author line that names a fixed model, and `/push` pushes the current branch instead of `main`.
+- CI runs the Python tests and the context budget check.
+
 ### Documentation
 
+- The README, usage guide and features say that token history needs prism-ledger, how to install only that, and what changes when upgrading from 3.6.0 or earlier.
 - The README is now a short guide to prerequisites, install, update, uninstall, and troubleshooting, including blocked npm install scripts and `update` skipping in a non-interactive shell. The full feature tour moved to `docs/FEATURES.md` and the showcase to `docs/BUILT-WITH.md`. README links are absolute, so they work on npm.
 - The README, features, and usage guide explain the one-stop `100xprism-factory install` and link to the guide for connecting machines and people to a central portal.
 

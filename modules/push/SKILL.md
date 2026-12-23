@@ -12,52 +12,27 @@ Quality gate re-runs before pushing. **Do NOT push if any gate fails.** Do NOT a
 
 ## Phase 0 — Quality Gate (MANDATORY)
 
-Check gate cache first — skip if it already passed for this exact tree state. The cache
-is keyed on a tree token (HEAD + tracked diff + untracked files), not a bare HEAD, so a
-dirty or rebased tree never reuses a stale pass — the same token `/commit` writes and the
-`gate-on-commit` hook checks:
-
 ```bash
-TOKEN=$(python3 ~/100xprism/hooks/gate-pass.py --print 2>/dev/null)
-CACHED=$(cat ~/.100xprism/gate-cache 2>/dev/null)
-[ -n "$TOKEN" ] && [ "$CACHED" = "$TOKEN" ] && echo "Gate: skipped (already passed for this tree)" && GATE_DONE=true || GATE_DONE=false
+python3 ~/100xprism/hooks/gate-pass.py --check
 ```
 
-If `GATE_DONE=false`: run the **gate** workflow. On pass, record it:
-```bash
-python3 ~/100xprism/hooks/gate-pass.py
-```
+If it says the gate passed for this content, continue. Otherwise run the **gate** workflow, whose last step records the pass that the gate-on-commit hook looks for.
 
-Do NOT push until gate passes. If gate fails → STOP, fix, clear cache, new commit, re-run.
+Do NOT push until gate passes. If gate fails → STOP, fix, new commit, re-run.
 
 ---
 
 ## Phase 0b — Code Review (pre-push)
 
-Check review cache — skip if HEAD already reviewed by a prior `/commit` run:
-
 ```bash
-HEAD=$(git rev-parse HEAD)
-REVIEWED=$(cat ~/.100xprism/review-cache 2>/dev/null)
-[ "$REVIEWED" = "$HEAD" ] && echo "Review: skipped (already done for $HEAD)" && REVIEW_DONE=true || REVIEW_DONE=false
+[ "$(cat ~/.100xprism/review-cache 2>/dev/null)" = "$(git rev-parse HEAD)" ] && echo "Review: already done for this commit"
 ```
 
-If `REVIEW_DONE=false`, review unpushed commits now:
+Otherwise review the unpushed commits the way Phase 5 of the **commit** workflow does. Fix what breaks correctness, safety or the architecture before pushing, then record it:
 
 ```bash
-PR=$(gh pr list --head "$(git branch --show-current)" --json number -q '.[0].number' 2>/dev/null)
+git rev-parse HEAD > ~/.100xprism/review-cache
 ```
-
-- **PR exists** → run the **code-review** skill: `/review $PR`
-- **No PR** → spawn **one** review Agent on `git diff origin/main..HEAD` covering the five dimensions defined in the **commit** skill Phase 5 (bugs, security, architecture, design, CLAUDE.md). Single-pass — no separate agents per dimension.
-
-On clean review:
-```bash
-echo "$HEAD" > ~/.100xprism/review-cache
-```
-
-**Critical or High issues** → fix, new commit, clear cache, re-run gate. Do NOT push.
-**Minor issues** → logged, non-blocking.
 
 ---
 
@@ -66,7 +41,7 @@ echo "$HEAD" > ~/.100xprism/review-cache
 ```bash
 PROJECT_ROOT=$(git rev-parse --show-toplevel)
 cd "$PROJECT_ROOT"
-git push origin main
+git push -u origin HEAD
 ```
 
 Let any pre-push hooks run. **Never bypass with `--no-verify`.**
@@ -84,8 +59,8 @@ If the hook fails:
 
 If push is rejected (non-fast-forward):
 ```bash
-git pull --rebase origin main
-git push origin main
+git pull --rebase origin "$(git branch --show-current)"
+git push origin HEAD
 ```
 
 ---
