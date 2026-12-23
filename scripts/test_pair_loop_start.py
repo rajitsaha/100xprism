@@ -6,6 +6,9 @@ import sys
 import tempfile
 import unittest
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from test_support import NO_LEDGER, fake_ledger  # noqa: E402
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCRIPT = os.path.join(HERE, "pair-loop.py")
 
@@ -74,28 +77,29 @@ class TestPairLoopStart(unittest.TestCase):
         self.assertIn("different providers", r.stderr)
         self.assertFalse(os.path.exists(os.path.join(self.repo, "HANDOFF.md")))
 
-    def test_budget_check_alerts_when_cap_exceeded(self):
+    def _budget_check(self, path, limit=None):
         os.makedirs(os.path.join(self.env["HOME"], ".100xprism"), exist_ok=True)
         with open(os.path.join(self.env["HOME"], ".100xprism", "config.json"), "w") as f:
-            json.dump({"budget": {"per_run_usd": 0.0000001}}, f)
-        r = self._run("start", "--task", "x")
-        run_id = json.loads(r.stdout)["run_id"]
-        # manually add a costed round via run_manifest to simulate spend
-        sys.path.insert(0, HERE)
-        import run_manifest
-        orig = run_manifest.RUNS_DIR
-        run_manifest.RUNS_DIR = os.path.join(self.env["HOME"], ".100xprism", "handoff-runs")
-        try:
-            m = run_manifest.load_manifest(run_id)
-            rnd = run_manifest.add_round(m, "coder", "claude", session_id="nonexistent")
-            run_manifest.close_round(m, rnd)
-        finally:
-            run_manifest.RUNS_DIR = orig
-        r2 = self._run("budget-check", "--run", run_id)
-        # with a near-zero cap and any positive spend (even $0 if nothing joins),
-        # the important contract is: no crash, valid JSON, exit 0 or 2 only.
-        self.assertIn(r2.returncode, (0, 2))
-        json.loads(r2.stdout)
+            json.dump({"budget": {"per_run_usd": limit}}, f)
+        if os.path.exists(os.path.join(self.repo, "HANDOFF.md")):
+            os.unlink(os.path.join(self.repo, "HANDOFF.md"))
+        run_id = json.loads(self._run("start", "--task", "x").stdout)["run_id"]
+        self.env["PATH"] = path
+        r = self._run("budget-check", "--run", run_id)
+        return r.returncode, json.loads(r.stdout)
+
+    def test_budget_check_levels(self):
+        for spent, level, code in ((7.9, None, 0), (8.0, "warn", 0), (10.0, "alert", 2)):
+            with self.subTest(spent=spent):
+                self.assertEqual(self._budget_check(fake_ledger(total=spent), 10),
+                                 (code, {"level": level, "spent": spent, "limit": 10}))
+
+    def test_a_limit_that_cannot_be_checked_stops_the_loop(self):
+        code, out = self._budget_check(NO_LEDGER, 10)
+        self.assertEqual((code, out["level"], out["spent"]), (2, "unknown", None))
+        self.assertIn("prism-ledger is not installed", out["reason"])
+        code, out = self._budget_check(NO_LEDGER)  # nothing to enforce
+        self.assertEqual((code, out["level"]), (0, None))
 
 
 if __name__ == "__main__":

@@ -11,8 +11,8 @@ slash_command: /pair-loop
 Runs a formal review loop between a coder and a reviewer (default: you as coder,
 Codex as reviewer — swap via `~/.100xprism/config.json`'s `pair_loop` section).
 Four vendors are supported — `claude`, `codex`, `cursor`, `pi` — as either role.
-Each round is recorded in `HANDOFF.md` and self-instrumented into a cost
-manifest the token dashboard reads. Do NOT ask for permission to start or to
+Each round is recorded in `HANDOFF.md` and in a manifest that prism-ledger uses to
+work out what the run cost. Do NOT ask for permission to start or to
 run rounds — only stop for the outcomes listed in "When to stop" below.
 
 When both roles are `pi`, set **different providers** (`coder_provider` ≠
@@ -46,8 +46,9 @@ on uncommitted work. Save the printed `run_id`, `handoff_path`, `max_rounds`,
 python3 ~/100xprism/scripts/pair-loop.py budget-check --run "$RUN_ID"
 ```
 
-Exit code `2` means the per-run budget cap is hit — STOP and ask the user
-whether to continue or stop; do not proceed to another round silently. Exit
+Exit code `2` means the per-run budget cap is hit, or (`"level": "unknown"`) that a
+cap is set but prism-ledger could not measure the spend — STOP, tell the user which
+(`reason` says why) and ask whether to continue; do not proceed silently. Exit
 code `0` with `"level": "warn"` in the output means print a one-line warning
 and continue.
 
@@ -95,9 +96,9 @@ finding explaining why (#93) — `"same_model_conflict"` in the output carries
 the matched model name (`null` otherwise). Treat this exactly like any other
 `CHANGES_REQUESTED`: go back to Step 2, and mention the conflict to the user
 so they can point `fallback_models` (or the reviewer config) at a model that
-differs from the coder's. This is still best-effort, not a guarantee — a
-session_id that couldn't be resolved (no adapter for Cursor yet, or a missed
-guess) means the check silently can't run, same as before.
+differs from the coder's. When the models cannot be
+compared (prism-ledger missing, or no session log for Cursor), the verdict stands and
+`"independence_unverified"` says why: tell the user, and treat the approval as weaker.
 
 - `"verdict": "APPROVED"` → go to Step 5 (PR phase).
 - `"verdict": "CHANGES_REQUESTED"` and you have rounds remaining (round count
@@ -116,7 +117,7 @@ python3 ~/100xprism/scripts/pair-loop.py finish --run "$RUN_ID" --verdict APPROV
 `pr_body_path`. Run the **branch** and **pr** skills to push and open the PR,
 passing that file as the PR body (`gh pr create --body-file <pr_body_path>`).
 Once you have the real PR number, re-run `finish` with `--pr <number>` so the
-manifest records it for the dashboard's `$/merged-PR` metric:
+manifest records it:
 
 ```bash
 python3 ~/100xprism/scripts/pair-loop.py finish --run "$RUN_ID" --verdict APPROVED --pr <NUMBER>

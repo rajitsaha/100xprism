@@ -2,8 +2,8 @@
 """
 _config.py — shared ~/.100xprism/config.json loader with schema defaults.
 
-Single source of truth for user-editable settings: budget limits (consumed by
-_budget.py / token-dashboard.py) and pair-loop roles (consumed by pair-loop.py).
+Single source of truth for user-editable settings: the pair-loop spending limit and
+roles (consumed by pair-loop.py).
 The file is entirely optional — every key has a default, and a missing or
 malformed file silently falls back to DEFAULTS rather than raising.
 """
@@ -15,7 +15,7 @@ HOME = os.path.expanduser("~")
 CONFIG_PATH = os.path.join(HOME, ".100xprism", "config.json")
 
 DEFAULTS = {
-    "budget": {"daily_usd": None, "weekly_usd": None, "per_run_usd": None},
+    "budget": {"per_run_usd": None},
     # fallback_models: the model the reviewer runs when the configured CLI is
     # missing and we fall back to another vendor — often the coder's own.
     # Pinning a model here *reduces* the chance the reviewer runs the coder's
@@ -31,15 +31,6 @@ DEFAULTS = {
                   "reviewer_provider": None, "reviewer_model": None,
                   "fallback_models": {"claude": "sonnet", "codex": "gpt-5.6-luna",
                                       "cursor": "composer-2.5", "pi": "gemini-2.5-flash"}},
-    "github": {
-        "enabled": False,
-        "users": [],
-        "repos": [],
-        "max_repos": 12,
-        "max_prs_per_repo": 30,
-        "max_pr_file_fetches_per_repo": 3,
-        "max_user_repos_per_user": 20,
-    },
 }
 
 

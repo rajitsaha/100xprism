@@ -86,9 +86,9 @@ deterministic and checked in CI (`npm run context:check`, budgets in
 | Indexed entries | 68 | 31 | 13 | |
 
 Cursor is lower because its rule index uses only the first sentence of each description.
-Cursor also loads the full **body** of any `alwaysApply: true` rule, so only `gate`
-(`tier: core`) is always-on. `commit`, `push` and `branch` were moved off in v3.1: they
-are invoked explicitly, and the `gate-on-commit` hook enforces the gate regardless.
+Cursor also loads the full **body** of any `alwaysApply: true` rule, so no module is
+`tier: core`: every body loads on demand, and the `gate-on-commit` hook enforces the gate
+regardless.
 
 Reproduce these numbers:
 
@@ -103,7 +103,7 @@ node ~/100xprism/scripts/context-footprint.js --json
 ```bash
 100xprism audit           # standing-context estimate + plugins, hooks, aliases, drift
 100xprism audit --json    # same, machine-readable
-100xprism tokens --print  # real token counters from local transcripts
+100xprism tokens --print  # real token counters, from prism-ledger
 ```
 
 `audit` measures what 100xPrism controls in the current directory and in `~/.claude`.

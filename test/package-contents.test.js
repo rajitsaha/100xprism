@@ -19,6 +19,6 @@ test('npm package excludes caches and test-only Python files', () => {
   const files = pkg.files.map(row => row.path)
   assert.equal(files.some(file => file.includes('__pycache__') || file.endsWith('.pyc')), false)
   assert.equal(files.some(file => /^scripts\/test_.*\.py$/.test(file)), false)
-  assert.ok(files.includes('scripts/token_report.py'))
-  assert.ok(files.includes('scripts/adapters/registry.py'))
+  assert.ok(files.includes('scripts/pair-loop.py'))
+  assert.ok(files.includes('scripts/_ledger.py'))
 })

@@ -1,13 +1,11 @@
 #!/usr/bin/env python3
 """
-run_manifest.py — schema v1 reader/writer + session-cost join for pair-loop runs.
+run_manifest.py — schema v1 reader/writer for pair-loop runs.
 
 Manifest files live at ~/.100xprism/handoff-runs/<run-id>.json, one per pair-loop
 run, written incrementally (atomic rename) by the pair-loop skill so a crashed run
-still leaves an ingestable partial manifest. Single source of truth for the
-schema and for joining a run's rounds to token cost — both the dashboard
-(aggregate view, token-dashboard.py) and run-cost.py (a running loop's own
-budget check) use it.
+still leaves a usable partial manifest. prism-ledger reads the rounds to work out
+what a run cost (see _ledger.py).
 """
 import glob
 import json
@@ -84,70 +82,3 @@ def close_run(manifest, verdict, merged=None):
         "merged": merged,
     }
     save_manifest(manifest)
-
-
-# ------------------------------------------------------------- cost join
-
-def _parse_ts(ts):
-    return datetime.strptime(ts, "%Y-%m-%dT%H:%M:%SZ")
-
-
-def round_cost(round_, summaries, pricing_mod, cwd=None):
-    """Cost of one round: exact session-id match (returns that session's full
-    cumulative cost — callers that sum across rounds must dedupe shared
-    session_ids themselves, see run_cost()); else time-window overlap against
-    summaries whose file mtime falls inside [started, ended] AND whose mangled
-    project directory (`projdir`) exactly matches `cwd`'s mangled form
-    (best-effort; returns 0.0 if nothing matches — never guesses)."""
-    sid = round_.get("session_id")
-    if sid:
-        for s in summaries:
-            if s.get("session_id") == sid:
-                cost, _ = pricing_mod.cost_by_model(s.get("by_model", {}))
-                return cost
-    if not (round_.get("started") and round_.get("ended")):
-        return 0.0
-    start, end = _parse_ts(round_["started"]), _parse_ts(round_["ended"])
-    cwd_mangled = None
-    if cwd:
-        import _value  # local import — avoid a hard module-load-time dependency
-        cwd_mangled = _value.mangle_path(os.path.abspath(cwd))
-    total = 0.0
-    for s in summaries:
-        if cwd_mangled and s.get("projdir") != cwd_mangled:
-            continue
-        mtime = s.get("mtime")
-        if mtime is None:
-            continue
-        file_dt = datetime.utcfromtimestamp(mtime)
-        if start <= file_dt <= end:
-            c, _ = pricing_mod.cost_by_model(s.get("by_model", {}))
-            total += c
-    return total
-
-
-def run_cost(manifest, summaries):
-    """Total $ for a run, split by role: {"total":, "coder":, "reviewer":}.
-
-    A round's session_id is often shared across multiple rounds (e.g. one
-    interactive coder session spans the whole pair-loop run) — round_cost()
-    returns that session's FULL cumulative cost for each round that
-    references it, so summing naively would double/triple-count. Dedupe here:
-    a given session_id's cost is attributed once, to the first round that
-    references it; subsequent rounds sharing that session_id contribute $0 to
-    the total (their actual cost was already counted via the first round)."""
-    import pricing as pricing_mod
-    cwd = manifest.get("cwd")
-    total, by_role = 0.0, {"coder": 0.0, "reviewer": 0.0}
-    seen_session_ids = set()
-    for r in manifest["rounds"]:
-        sid = r.get("session_id")
-        if sid:
-            if sid in seen_session_ids:
-                continue
-            seen_session_ids.add(sid)
-        c = round_cost(r, summaries, pricing_mod, cwd=cwd)
-        total += c
-        by_role[r["role"]] = by_role.get(r["role"], 0.0) + c
-    return {"total": round(total, 4), "coder": round(by_role["coder"], 4),
-            "reviewer": round(by_role["reviewer"], 4)}

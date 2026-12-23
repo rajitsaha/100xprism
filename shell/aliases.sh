@@ -15,8 +15,7 @@ alias 100x-update="$HOME/100xprism/update.sh"
 # shellcheck disable=SC2139
 alias 100x-check="$HOME/100xprism/update.sh --check-only"
 
-# Token usage — one machine-wide dashboard (all sessions & repos); auto-opens the
-# URL, and relaunching from any session just opens the already-running one.
+# Token usage dashboard, from prism-ledger.
 # shellcheck disable=SC2139
 alias 100x-tokens="100xprism tokens"
 # What shipped (value, to read next to token cost) — defaults to the current repo.
