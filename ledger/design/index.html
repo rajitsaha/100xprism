@@ -387,7 +387,7 @@
 </tr>
 </tbody>
 </table>
-<p>The sources are opened <strong>read-only</strong> and are never modified. When Factory uses Postgres, a SQLite file left behind by the switch is never collected. If Factory uses an external Postgres, add <code>FACTORY_DATABASE_URL=…</code> to <code>~/.config/prism-ledger/.env</code> so the hourly job can reach it; <code>collect</code> stops with that hint rather than read the wrong database.</p>
+<p>The sources are opened <strong>read-only</strong> and are never modified. When Factory uses Postgres, a SQLite file left behind by the switch is never collected. If Factory uses an external Postgres, add <code>FACTORY_DATABASE_URL=…</code> to <code>~/.config/prism-ledger/.env</code> so the collection job can reach it; <code>collect</code> stops with that hint rather than read the wrong database.</p>
 <h2 id="background-services">Background services</h2>
 <p><code>prism-ledger service install</code> writes and starts three per-user LaunchAgents on macOS. They are the only background jobs for scanning and the dashboard on this machine:</p>
 <table>
@@ -411,8 +411,8 @@
 </tr>
 <tr>
 <td><code>com.100xprism.prism-ledger</code></td>
-<td>at login, then hourly</td>
-<td><code>snapshot</code>, then <code>sync</code>: uploads to the portal when this machine is connected (<code>login</code>), else <code>collect</code> to Postgres when <code>PRISM_LEDGER_DATABASE_URL</code> is set; installed only when one of them is</td>
+<td>at login, then every 5 minutes</td>
+<td><code>snapshot</code> (once a day), then <code>sync</code>: uploads to the portal when this machine is connected (<code>login</code>), else <code>collect</code> to Postgres when <code>PRISM_LEDGER_DATABASE_URL</code> is set; installed only when one of them is</td>
 </tr>
 </tbody>
 </table>
@@ -427,13 +427,13 @@
 <h3 id="moving-from-100xprisms-scanner">Moving from 100xprism's scanner</h3>
 <p>The scanner used to run inside 100xprism (<code>com.100xprism.token-economics</code>). On its first run, <code>prism-ledger scan</code> copies 100xprism's database once, so history whose transcripts are already deleted is kept. Sessions whose logs still exist are then re-parsed with the current parsers. History whose logs are gone keeps the numbers 100xprism stored. After that, 100xprism's database is never read again.</p>
 <h2 id="scanner">Scanner</h2>
-<p><code>prism-ledger scan [--verify-history] [--enable-content-search | --disable-content-search]</code></p>
+<p><code>prism-ledger scan [--verify-history] [--wait] [--enable-content-search | --disable-content-search]</code></p>
 <ul>
 <li>Reads <code>~/.claude/projects</code>, <code>~/.codex/sessions</code>, <code>~/.cursor/projects</code>, <code>~/.gemini/antigravity</code> and <code>~/.pi/agent/sessions</code> read-only, and never follows links out of them.</li>
 <li>Each run parses only bytes appended since the last committed checkpoint, and verifies retained history in bounded integrity passes (32 MiB per run); <code>--verify-history</code> checks all of it now.</li>
 <li>Claude Code usage is counted once per API response, and Codex sub-agent threads count toward their session.</li>
 <li>Content search is off unless you turn it on; <code>--disable-content-search</code> drops the index and scrubs the file.</li>
-<li>One scan at a time: a second one exits without work. Errors are logged by class only, never with log text.</li>
+<li>One scan at a time: a second one exits without work, or waits its turn with <code>--wait</code>. Errors are logged by class only, never with log text.</li>
 </ul>
 <h2 id="pricing">Pricing</h2>
 <p><code>prism-ledger price</code> reads JSON from stdin and prints list-price estimates, from the same table the dashboard uses. Factory calls it to price usage.</p>
@@ -441,10 +441,18 @@
 <li><code>{"sessions": [{"tokens": {"input": …, "output": …, "cache_read": …, "cache_write": …}, "model": "…"}]}</code> returns one decimal string per session, or <code>null</code> for a model with no listed price.</li>
 <li><code>{"usage": {Codex turn counters}, "model": "…"}</code> returns the turn's token buckets and its estimate.</li>
 </ul>
+<h2 id="reports-for-other-tools">Reports for other tools</h2>
+<p>100xprism has no log parser or price table of its own; it asks these commands. Each reads only this machine.</p>
+<ul>
+<li><code>prism-ledger run-cost</code> reads a pair-loop run (100xprism's <code>~/.100xprism/handoff-runs/&lt;run&gt;.json</code>) from stdin, scans, and prints its cost as <code>{"total", "coder", "reviewer", "fallback_tokens", "sessions"}</code>. <code>sessions</code> gives each session's cost and main model, which pair-loop uses to refuse a review by the coder's own model. A session that spans several rounds is counted once. A model with no listed price is charged at the fallback rate and counted in <code>fallback_tokens</code>, so it cannot slip under a spending cap; everywhere else such a model stays unpriced.</li>
+<li><code>prism-ledger tokens [--json] [--tool T]</code> scans, then prints tokens and sessions per AI tool.</li>
+<li><code>prism-ledger value [DIR] [--since D] [--until D] [--json]</code> prints what a directory shipped: commits, merged PRs, releases and changed lines from git, or the number of modified files without git.</li>
+</ul>
+<p>If the scan fails, <code>run-cost</code> and <code>tokens</code> exit with an error instead of printing old numbers.</p>
 <h2 id="dashboard">Dashboard</h2>
 <p><code>prism-ledger dashboard [--port 8766] [--open] [--source auto|postgres|local]</code> serves one read-only page on <code>127.0.0.1</code> for Factory work, spend and session tokens. <code>100xprism-factory dashboard</code> with no epic opens the same page. It refreshes every minute.</p>
 <ul>
-<li><strong>Where the data comes from:</strong> with <code>auto</code> (the default) it reads the Postgres ledger when <code>PRISM_LEDGER_DATABASE_URL</code> is set, and adds this machine's live Factory and token data exactly as the next <code>collect</code> will store them, so the page is current between hourly runs without counting anything twice. Without a ledger URL it reads this machine's data only. If Postgres cannot be reached it falls back to the local data and says so on the page. <code>--source postgres</code> shows the ledger alone. Every source goes through the same code, so they show the same numbers.</li>
+<li><strong>Where the data comes from:</strong> with <code>auto</code> (the default) it reads the Postgres ledger when <code>PRISM_LEDGER_DATABASE_URL</code> is set, and adds this machine's live Factory and token data exactly as the next <code>collect</code> will store them, so the page is current between runs without counting anything twice. Without a ledger URL it reads this machine's data only. If Postgres cannot be reached it falls back to the local data and says so on the page. <code>--source postgres</code> shows the ledger alone. Every source goes through the same code, so they show the same numbers.</li>
 <li><strong>Factory work:</strong> every epic with its tasks by state (done, failed, open, stopped) and a progress bar. <strong>Task graph</strong> opens the epic's plan as a dependency graph: each task shows the same status as Factory's live epic page (Running, Waiting, Passed, Failed, Stopped, Retired, Draft), its PR, its attempts and whether Claude Code or Codex ran it; dashed edges are prerequisites not yet met. <strong>Show as table</strong> lists the same tasks. Only task ids and dependencies leave the machine; plan text, requirements and checks do not.</li>
 <li><strong>All AI sessions:</strong> what used to be 100xprism's dashboard on port 8787: spend and tokens per day by model, cache hit rate, unpriced tokens, purpose, main vs sub-agents, models, projects, sessions, skills, context size, recommendations, and transcript search when it is enabled. Models without a listed price stay unpriced instead of being guessed.</li>
 </ul>
@@ -492,7 +500,7 @@
 </tr>
 <tr>
 <td><code>sync</code></td>
-<td><code>push</code> when connected to a portal, else <code>collect</code> (what the hourly job runs)</td>
+<td><code>push</code> when connected to a portal, else <code>collect</code> (what the collection job runs)</td>
 </tr>
 <tr>
 <td><code>logout</code></td>
@@ -509,6 +517,10 @@
 <tr>
 <td><code>price</code></td>
 <td>Prices token usage read as JSON from stdin (see Pricing)</td>
+</tr>
+<tr>
+<td><code>run-cost</code>, <code>tokens</code>, <code>value</code></td>
+<td>Cost of a pair-loop run, tokens per AI tool, and what a directory shipped (see Reports for other tools)</td>
 </tr>
 <tr>
 <td><code>snapshot [--keep 60] [--force]</code></td>
@@ -558,7 +570,7 @@ security model: <a href="https://github.com/rajitsaha/100xprism-factory/blob/mai
 <h2 id="when-a-collection-fails">When a collection fails</h2>
 <p><code>collect</code> retries connection failures three times (after 5 s, 30 s and 2 min) with a 15 s connect
 timeout, and prints the pooler hint when the host is unreachable. Each run is one transaction of
-idempotent upserts, so nothing is lost: the next hourly run re-sends whatever a failed run did not
+idempotent upserts, so nothing is lost: the next run re-sends whatever a failed run did not
 commit. Failed runs are recorded in <code>ledger.runs</code> with <code>status = 'failed'</code>, and the job logs to
 <code>~/.local/share/prism-ledger/collect.log</code>.</p>
 <h2 id="local-snapshots">Local snapshots</h2>

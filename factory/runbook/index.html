@@ -373,7 +373,7 @@ npm install -g 100xprism-factory@latest   # or: pipx install 100xprism-factory
 export PATH="$HOME/.local/bin:$PATH"  # put this in your shell profile
 cd /path/to/project &amp;&amp; 100xprism init
 100xprism-factory doctor --repo . --json</code></pre>
-<p>After 0.5.0, <code>install</code> asks once, at a terminal, whether usage history stays on this machine (<code>--local</code>) or also goes to a central portal (<code>--portal https://&lt;portal&gt;</code>). Scripts and agents are never asked. See <a href="../../ledger/connect/">Connect machines and people to the portal</a>; for your own Postgres instead, see <a href="../../factory/configuration/#remote-data-on-supabase-optional">Remote data on Supabase</a>.</p>
+<p>From 0.6.0, <code>install</code> asks once, at a terminal, whether usage history stays on this machine (<code>--local</code>) or also goes to a central portal (<code>--portal https://&lt;portal&gt;</code>). Scripts and agents are never asked. See <a href="../../ledger/connect/">Connect machines and people to the portal</a>; for your own Postgres instead, see <a href="../../factory/configuration/#remote-data-on-supabase-optional">Remote data on Supabase</a>.</p>
 <p>Each release is published under the same version in three places.</p>
 <table>
 <thead>
@@ -494,12 +494,13 @@ export FACTORY_DATABASE_URL='postgresql://postgres.&lt;ref&gt;:&lt;password&gt;@
 <p>The built-in <code>DockerProvider</code> deploys one image per pinned SHA to a local container. It records the deployment, the measured breach, the alert receipt (verified by re-reading the sink), the restored baseline digest, and fresh samples. Registering the deployment with protected CI belongs in the target repo's workflow, in a protected <code>staging</code> environment. Production promotion follows only after the staging drill passes.</p>
 <h2 id="5-keep-cost-history-prism-ledger">5 · Keep cost history (prism-ledger)</h2>
 <p>Factory's history lives in <code>~/.local/state/100xprism-factory/factory.sqlite3</code>. To keep it after cleanup and across machines, copy it to Postgres with <a href="../../ledger/">prism-ledger</a>:</p>
-<pre class="highlight"><code class="language-bash">cd prism-ledger
+<pre class="highlight"><code class="language-bash">mkdir -p ~/.config/prism-ledger
 echo 'PRISM_LEDGER_DATABASE_URL=postgresql://…?sslmode=require' &gt; ~/.config/prism-ledger/.env
 chmod 600 ~/.config/prism-ledger/.env
-uv run prism-ledger collect        # first copy; safe to repeat
-./launchd/install.sh               # hourly snapshot + collect on macOS
-uv run prism-ledger dashboard      # http://127.0.0.1:8766/</code></pre>
+prism-ledger migrate               # creates schema `ledger`
+prism-ledger collect               # first copy; safe to repeat
+prism-ledger service install       # then every 5 minutes, with a daily local snapshot
+prism-ledger dashboard --open      # http://127.0.0.1:8766/</code></pre>
 <p>To count the sessions that drove Factory before it recorded them, preview and then record them from this machine's Claude Code and Codex transcripts. It is safe to repeat, and the next collection carries the rows to the ledger:</p>
 <pre class="highlight"><code class="language-bash">100xprism-factory usage orchestration --dry-run   # what would be recorded
 100xprism-factory usage orchestration             # record it (--since YYYY-MM-DD to limit)</code></pre>

@@ -23,7 +23,7 @@
     "alternateName": "100xPrism",
     "applicationCategory": "DeveloperApplication",
     "operatingSystem": "macOS, Linux, Windows (WSL)",
-    "description": "100xPrism is an open-source workflow and context-efficiency layer for AI coding tools. It keeps one source of truth, emits native config for Claude Code, Cursor, Codex, Hermes/OpenClaw and Pi, provides optional gate hooks and local reports that separate estimated token cost from observable delivery. Optional GitHub insights require network access.",
+    "description": "100xPrism is an open-source workflow and context-efficiency layer for AI coding tools. It keeps one source of truth, emits native config for Claude Code, Cursor, Codex, Hermes/OpenClaw and Pi, and provides optional gate hooks. With its companion prism-ledger it reports estimated token cost and observable delivery separately.",
     "url": "https://rajitsaha.github.io/100xprism/",
     "downloadUrl": "https://www.npmjs.com/package/100xprism",
     "codeRepository": "https://github.com/rajitsaha/100xprism",
@@ -40,12 +40,12 @@
       {
         "@type": "Question",
         "name": "What is 100xPrism?",
-        "acceptedAnswer": { "@type": "Answer", "text": "100xPrism is an open-source workflow and context-efficiency layer for AI coding tools. Its 68-module source of truth generates native configuration for Claude Code, Cursor, Codex, Hermes/OpenClaw and Pi. It provides quality-check workflows, optional gate hooks and a local dashboard that separates estimated token cost from observable engineering delivery." }
+        "acceptedAnswer": { "@type": "Answer", "text": "100xPrism is an open-source workflow and context-efficiency layer for AI coding tools. Its 68-module source of truth generates native configuration for Claude Code, Cursor, Codex, Hermes/OpenClaw and Pi. It provides quality-check workflows, optional gate hooks and, through its companion prism-ledger, a local dashboard of estimated token cost." }
       },
       {
         "@type": "Question",
         "name": "Which AI coding tools does 100xPrism support?",
-        "acceptedAnswer": { "@type": "Answer", "text": "Five tools receive generated configuration: Claude Code, Cursor, Codex, Hermes/OpenClaw and Pi. Windsurf, GitHub Copilot, Gemini and Antigravity adapters were removed in v3.0.0 because they emitted a single concatenated file that sat in context on every turn. Antigravity is still read by the token dashboard as an activity-only source." }
+        "acceptedAnswer": { "@type": "Answer", "text": "Five tools receive generated configuration: Claude Code, Cursor, Codex, Hermes/OpenClaw and Pi. Windsurf, GitHub Copilot, Gemini and Antigravity adapters were removed in v3.0.0 because they emitted a single concatenated file that sat in context on every turn. prism-ledger still reads Antigravity sessions, as an activity-only source." }
       },
       {
         "@type": "Question",
@@ -60,12 +60,12 @@
       {
         "@type": "Question",
         "name": "How does 100xPrism measure token cost?",
-        "acceptedAnswer": { "@type": "Answer", "text": "It reads local transcript files. Claude Code and Codex expose exact provider token counters. Cursor and Antigravity local formats expose no counters, so they contribute activity coverage but are never assigned an invented dollar cost. Pi is metered best-effort from rows that carry native usage fields. Token-cost computation is local and does not upload transcripts; optional GitHub insights use authenticated network requests." }
+        "acceptedAnswer": { "@type": "Answer", "text": "Its companion prism-ledger reads local log files. Claude Code and Codex expose exact provider token counters. Cursor and Antigravity local formats expose no counters, so they contribute activity coverage but are never assigned an invented dollar cost. Pi is metered best-effort from rows that carry native usage fields. Costs are list-price estimates computed on your machine." }
       },
       {
         "@type": "Question",
         "name": "Does 100xPrism send my data anywhere?",
-        "acceptedAnswer": { "@type": "Answer", "text": "Core usage collection and reporting run locally without uploading transcripts. Optional GitHub insights make authenticated GitHub API requests when enabled and invoked. Your AI coding tools have their own data-handling behavior." }
+        "acceptedAnswer": { "@type": "Answer", "text": "100xPrism itself collects nothing. The optional prism-ledger companion reads your AI tools' logs on your machine and never uploads prompts or transcripts. Usage totals leave the machine only if you set up a Postgres database or sign in to a portal. Your AI coding tools have their own data-handling behavior." }
       },
       {
         "@type": "Question",
@@ -448,7 +448,7 @@
 <header class="hero">
   <div class="wrap hero-grid">
     <div>
-      <div class="pill"><b>v3.5</b> Workflow + context efficiency for AI coding tools</div>
+      <div class="pill"><b>Open source</b> Workflow + context efficiency for AI coding tools</div>
       <h1>Bring repeatable checks to AI-assisted development.<br><span class="grad">Carry less standing context.</span></h1>
       <p class="sub"><strong>100xPrism is an open-source workflow and context-efficiency layer.</strong> Its 68-module source of truth generates native skills, hooks and project guidance for Claude&nbsp;Code, Cursor, Codex, Hermes/OpenClaw and Pi. Engineers get a repeatable path from spec to release; specialist guidance loads only when the work needs it.</p>
       <div class="cta-row">
@@ -553,7 +553,8 @@
     <tbody>
       <tr><td>Node.js 18+ and npm</td><td>The installer</td><td><code>brew install node</code></td></tr>
       <tr><td>Git</td><td>The toolkit lives in a clone at <code>~/100xprism</code></td><td><code>brew install git</code></td></tr>
-      <tr><td>Python 3.10+</td><td>Token-usage collection</td><td><code>brew install python</code></td></tr>
+      <tr><td>Python 3.10+</td><td>Generates the files for each tool; runs the hooks and <code>/pair-loop</code></td><td><code>brew install python</code></td></tr>
+      <tr><td>prism-ledger</td><td>Optional: token reports and the <code>/pair-loop</code> spending limit (macOS, Linux)</td><td><code>uv tool install prism-ledger &amp;&amp; prism-ledger service install</code></td></tr>
       <tr><td>Bun</td><td>Only for the optional claude-mem plugin</td><td><code>brew install oven-sh/bun/bun</code></td></tr>
       <tr><td>An AI coding tool</td><td>Claude Code, Cursor, Codex, Pi or Hermes</td><td></td></tr>
     </tbody>
@@ -573,7 +574,7 @@ rajitsaha/100xprism/main/get.sh | bash</code></pre>
     </div>
   </div>
 
-  <p>Either way, <code>100xprism install</code> clones the toolkit to <code>~/100xprism</code> and provisions your AI tools. The npm package is a thin launcher — modules, hooks and plugins live in that clone, which <code>100xprism update</code> keeps current. On macOS, an interactive install opens the token dashboard once the first scan finishes (<code>100xprism install --no-open</code> skips that). If <code>~/100xprism</code> has local changes, install refuses and touches nothing, listing the changed files with the <code>git stash -u</code> or discard command to run. No need to delete the clone.</p>
+  <p>Either way, <code>100xprism install</code> clones the toolkit to <code>~/100xprism</code> and provisions your AI tools. The npm package is a thin launcher — modules, hooks and plugins live in that clone, which <code>100xprism update</code> keeps current. If <code>~/100xprism</code> has local changes, install refuses and touches nothing, listing the changed files with the <code>git stash -u</code> or discard command to run. No need to delete the clone.</p>
 
   <div class="note good">
     <p><strong>Install does not edit your shell rc files.</strong> It never touches <code>~/.zshrc</code>, <code>~/.bashrc</code> or <code>~/.bash_profile</code>. Before installing, it cleans legacy startup hooks, stale command links, and any old owned dashboard process. For optional aliases in the current terminal only, run <code>source ~/100xprism/shell/aliases.sh</code>.</p>
@@ -597,9 +598,9 @@ rajitsaha/100xprism/main/get.sh | bash</code></pre>
         <tr><td><code>100xprism audit</code></td><td>Standing-context estimate, an inventory of skills, plugins and hooks, and any drift: dead hook paths, v1 leftovers, a missing catalog</td></tr>
         <tr><td><code>100xprism audit --fix</code></td><td>Repair that drift; exits non-zero if the catalog rebuild fails</td></tr>
         <tr><td><code>100xprism hermes</code></td><td>Install or refresh the Hermes/OpenClaw skills on demand</td></tr>
-        <tr><td><code>100xprism tokens</code></td><td>Start the offline token dashboard</td></tr>
+        <tr><td><code>100xprism tokens</code></td><td>Open <a href="ledger/">prism-ledger</a>'s dashboard; <code>--print</code>, <code>--json</code> and <code>--tool</code> print token counts instead</td></tr>
         <tr><td><code>100xprism dashboard</code></td><td>Alias for <code>tokens</code></td></tr>
-        <tr><td><code>100xprism value</code></td><td>Delivery economics — cost joined to observable delivery</td></tr>
+        <tr><td><code>100xprism value</code></td><td>What a folder shipped, from git: commits, merged PRs, releases and changed lines (through prism-ledger)</td></tr>
         <tr><td><code>100xprism uninstall</code></td><td>Remove everything 100xprism wrote at user scope: generated skills and aliases, managed hooks on every event, Hermes skills, the catalog and caches, shell entries and links. Your own skills, commands, hooks, settings and data are kept</td></tr>
         <tr><td><code>100xprism uninstall --projects</code></td><td>…and the generated files in every tracked repo. A hand-written <code>AGENTS.md</code> and your own Codex hook groups are kept</td></tr>
         <tr><td><code>100xprism uninstall --purge</code></td><td>…and all of <code>~/.100xprism</code>, including the <code>removed-artifacts</code> recovery copies</td></tr>
@@ -772,7 +773,7 @@ cp ~/100xprism/github-actions/release.yml .github/workflows/release.yml</code></
         <tr><td>Windsurf</td><td><span class="st st-n">✗ Removed</span></td><td>—</td><td>Deleted in v3.0.0</td></tr>
         <tr><td>GitHub Copilot</td><td><span class="st st-n">✗ Removed</span></td><td>—</td><td>Deleted in v3.0.0</td></tr>
         <tr><td>Gemini</td><td><span class="st st-n">✗ Removed</span></td><td>—</td><td>Deleted in v3.0.0</td></tr>
-        <tr><td>Antigravity</td><td><span class="st st-n">✗ Removed</span></td><td>—</td><td>Deleted in v3.0.0 — but still read by the token dashboard, below</td></tr>
+        <tr><td>Antigravity</td><td><span class="st st-n">✗ Removed</span></td><td>—</td><td>Deleted in v3.0.0 — but prism-ledger still reads its sessions, below</td></tr>
       </tbody>
     </table>
   </div>
@@ -781,7 +782,7 @@ cp ~/100xprism/github-actions/release.yml .github/workflows/release.yml</code></
   </div>
 
   <h3 style="margin-top:34px">Token observability — a separate axis</h3>
-  <p style="font-size:.9rem;color:var(--muted);margin-top:4px">Emit support and measurement support are <em>not</em> the same list. Measurement capability is declared per collector in <code>scripts/adapters/registry.py</code> and is deliberately kept separate from adapter implementation, so activity can never be silently treated as billable usage.</p>
+  <p style="font-size:.9rem;color:var(--muted);margin-top:4px">Emit support and measurement support are <em>not</em> the same list. <a href="ledger/">prism-ledger</a> does the measuring, and says for each tool whether its logs hold real token counts, so activity is never treated as billable usage.</p>
 
   <!-- ============ DIAGRAM 3 · MEASUREMENT TIERS ============ -->
   <figure class="anim wide" data-anim>
@@ -833,13 +834,13 @@ cp ~/100xprism/github-actions/release.yml .github/workflows/release.yml</code></
       <thead><tr><th>Source</th><th>Measurement</th><th>Read from</th><th>Known limitation</th></tr></thead>
       <tbody>
         <tr><td><strong>Claude Code</strong></td><td><span class="st st-y">exact</span></td><td><code>~/.claude/projects/**/*.jsonl</code></td><td>Coverage depends on supported, readable records and available provider counters</td></tr>
-        <tr><td><strong>Codex</strong></td><td><span class="st st-y">exact</span></td><td><code>~/.codex/sessions/**/rollout-*.jsonl</code></td><td>Cache-write counters unavailable</td></tr>
+        <tr><td><strong>Codex</strong></td><td><span class="st st-y">exact</span></td><td><code>~/.codex/sessions/**/rollout-*.jsonl</code></td><td>Cache writes count only when the log reports them</td></tr>
         <tr><td><strong>Cursor</strong></td><td><span class="st st-p">activity only</span></td><td><code>~/.cursor/projects/*/agent-transcripts/**/*.jsonl</code></td><td>Local transcripts expose no provider token counters</td></tr>
         <tr><td><strong>Antigravity</strong></td><td><span class="st st-p">activity only</span></td><td><code>~/.gemini/antigravity</code></td><td>Local protobuf schema exposes no provider token counters</td></tr>
         <tr><td><strong>Pi</strong></td><td><span class="st st-i">best effort</span></td><td><code>~/.pi/agent/sessions/**/*.jsonl</code></td><td>Session formats vary; only rows carrying native usage fields are metered</td></tr>
-        <tr><td><strong>Hermes/OpenClaw</strong></td><td><span class="st st-n">✗ Not yet supported</span></td><td>—</td><td>Skill emit is supported (see the emit table above); no token collector exists yet for Hermes session logs</td></tr>
-        <tr><td>Cursor chats · <code>state.vscdb</code></td><td><span class="st st-n">✗ Out of scope</span></td><td>—</td><td>Outside the collector's scope by design</td></tr>
-        <tr><td>Legacy transcript <code>.txt</code></td><td><span class="st st-n">✗ Out of scope</span></td><td>—</td><td>Outside the collector's scope by design</td></tr>
+        <tr><td><strong>Hermes/OpenClaw</strong></td><td><span class="st st-n">✗ Not yet supported</span></td><td>—</td><td>Skill emit is supported (see the emit table above); prism-ledger does not read Hermes session logs yet</td></tr>
+        <tr><td>Cursor chats · <code>state.vscdb</code></td><td><span class="st st-n">✗ Out of scope</span></td><td>—</td><td>Outside prism-ledger's scope by design</td></tr>
+        <tr><td>Legacy transcript <code>.txt</code></td><td><span class="st st-n">✗ Out of scope</span></td><td>—</td><td>Outside prism-ledger's scope by design</td></tr>
       </tbody>
     </table>
   </div>
@@ -852,7 +853,7 @@ cp ~/100xprism/github-actions/release.yml .github/workflows/release.yml</code></
         <tr><td><strong>macOS</strong></td><td><span class="st st-y">✓ Full</span></td><td>Both install methods; all adapters</td></tr>
         <tr><td><strong>Linux</strong></td><td><span class="st st-y">✓ Full</span></td><td>Both install methods; all adapters</td></tr>
         <tr><td><strong>Windows — WSL</strong></td><td><span class="st st-y">✓ Full</span></td><td>Recommended path for Windows users</td></tr>
-        <tr><td><strong>Windows — native</strong></td><td><span class="st st-p">⚠ Partial</span></td><td>npm launcher and Claude Code plugin sync work. Native module emit is being reworked under <a href="https://github.com/rajitsaha/100xprism/issues/54">issue&nbsp;#54</a>. Use WSL for full module support.</td></tr>
+        <tr><td><strong>Windows — native</strong></td><td><span class="st st-p">⚠ Partial</span></td><td>npm launcher and Claude Code plugin sync work. Native module emit is being reworked under <a href="https://github.com/rajitsaha/100xprism/issues/54">issue&nbsp;#54</a>. Use WSL for full module support and token reports.</td></tr>
       </tbody>
     </table>
   </div>
@@ -1124,13 +1125,13 @@ cp ~/100xprism/github-actions/release.yml .github/workflows/release.yml</code></
   <div class="sec-head">
     <div class="eyebrow">Cost vs. value</div>
     <h2>Value economics</h2>
-    <p class="lede">Every agent run spends real money in tokens. The dashboard measures token cost and observable engineering delivery separately, joins them, and then <strong>refuses to invent the third number</strong>. That refusal is the design, not a gap.</p>
+    <p class="lede">Every agent run spends real money in tokens. <a href="ledger/">prism-ledger</a>, the companion that 100xPrism and Factory share, reports token cost and observable engineering delivery, and then <strong>refuses to invent the third number</strong>. That refusal is the design, not a gap.</p>
   </div>
 
   <!-- ============ DIAGRAM 5 · THE MEASUREMENT CHAIN ============ -->
   <figure class="anim wide" data-anim>
     <div class="svgbox">
-    <svg viewBox="0 0 900 262" role="img" aria-label="The three-stage measurement chain. Stage one, token economics, computes list-price spend from local transcripts. Stage two, observable delivery, joins that spend to git commits, pull requests and releases, showing attribution coverage and unit cost per pull request. Stage three, business value, is explicitly not measured.">
+    <svg viewBox="0 0 900 262" role="img" aria-label="The three-stage measurement chain. Stage one, token economics, computes list-price spend from local transcripts. Stage two, observable delivery, counts commits, pull requests and releases from git; for work Factory ran, spend is joined to each task and epic. Stage three, business value, is explicitly not measured.">
       <defs>
         <filter id="sf5" x="-40%" y="-40%" width="180%" height="180%">
           <feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#0b3a5c" flood-opacity=".11"/>
@@ -1163,7 +1164,7 @@ cp ~/100xprism/github-actions/release.yml .github/workflows/release.yml</code></
       </g>
       <g font-family="ui-monospace,monospace" font-size="8.2">
         <rect x="30" y="170" width="128" height="18" rx="6" fill="rgba(2,132,199,.1)" stroke="rgba(2,132,199,.25)"/>
-        <text x="40" y="183" fill="#0369a1">pricing coverage %</text>
+        <text x="40" y="183" fill="#0369a1">unpriced tokens shown</text>
       </g>
 
       <!-- join arrow 1 -->
@@ -1178,17 +1179,13 @@ cp ~/100xprism/github-actions/release.yml .github/workflows/release.yml</code></
       <text x="326" y="122" font-family="ui-monospace,monospace" font-size="10.5" font-weight="650" fill="#059669">releases · files · ± lines</text>
 
       <!-- animated attribution coverage meter -->
-      <text x="326" y="142" font-family="ui-monospace,monospace" font-size="8.2" fill="#5b6b80">attribution coverage</text>
-      <rect x="326" y="147" width="236" height="9" rx="5" fill="rgba(15,40,70,.08)"/>
-      <rect class="bar-fill" x="326" y="147" width="164" height="9" rx="5" fill="#10b981" style="transition-delay:.35s"/>
-      <text x="326" y="176" font-family="ui-monospace,monospace" font-size="8.8" fill="#5b6b80">unit cost uses attributed spend only:</text>
+      <text x="326" y="148" font-family="ui-monospace,monospace" font-size="8.8" fill="#5b6b80">read from git, one folder at a time</text>
+      <text x="326" y="176" font-family="ui-monospace,monospace" font-size="8.8" fill="#5b6b80">for work Factory ran, spend joins to:</text>
       <g font-family="ui-monospace,monospace" font-size="8.4" font-weight="650" fill="#047857">
-        <rect x="326" y="181" width="52" height="16" rx="5" fill="rgba(16,185,129,.11)" stroke="rgba(16,185,129,.28)"/>
-        <text x="335" y="193">$ / PR</text>
-        <rect x="384" y="181" width="74" height="16" rx="5" fill="rgba(16,185,129,.11)" stroke="rgba(16,185,129,.28)"/>
-        <text x="393" y="193">$ / commit</text>
-        <rect x="464" y="181" width="78" height="16" rx="5" fill="rgba(16,185,129,.11)" stroke="rgba(16,185,129,.28)"/>
-        <text x="473" y="193">$ / release</text>
+        <rect x="326" y="181" width="68" height="16" rx="5" fill="rgba(16,185,129,.11)" stroke="rgba(16,185,129,.28)"/>
+        <text x="335" y="193">$ / task</text>
+        <rect x="400" y="181" width="68" height="16" rx="5" fill="rgba(16,185,129,.11)" stroke="rgba(16,185,129,.28)"/>
+        <text x="409" y="193">$ / epic</text>
       </g>
 
       <!-- join arrow 2 -->
@@ -1211,47 +1208,52 @@ cp ~/100xprism/github-actions/release.yml .github/workflows/release.yml</code></
         <text x="622" y="188">Connect an outcome source to fill it.</text>
       </g>
 
-      <text x="14" y="228" font-family="ui-monospace,monospace" font-size="8.6" fill="#8496aa">Stage 2 joins stage 1 only where spend can be attributed to a directory. Unattributed spend is excluded from unit costs rather than silently averaged in.</text>
-      <text x="14" y="244" font-family="ui-monospace,monospace" font-size="8.6" fill="#8496aa">Coverage bar is illustrative; the dashboard renders your measured percentage.</text>
+      <text x="14" y="228" font-family="ui-monospace,monospace" font-size="8.6" fill="#8496aa">Spend joins delivery only where it was recorded: Factory ties every session it runs to a task. Other sessions are listed by project, not divided by PRs.</text>
+      <text x="14" y="244" font-family="ui-monospace,monospace" font-size="8.6" fill="#8496aa">A model with no listed price stays unpriced and is counted as such, never shown as $0.</text>
     </svg>
     </div>
     <figcaption>Cost → delivery → value. The third stage is deliberately, visibly empty.</figcaption>
   </figure>
 
   <h3 style="margin-top:30px">Run it</h3>
-  <pre><code>100xprism tokens                  <span class="c-cmt"># local dashboard, auto-refreshes every 30s</span>
-100xprism value                   <span class="c-cmt"># delivery economics</span>
-100xprism tokens --json           <span class="c-cmt"># versioned provider-counter report</span>
+  <pre><code>uv tool install prism-ledger &amp;&amp; prism-ledger service install   <span class="c-cmt"># once per machine: scan every minute, serve the dashboard</span>
+
+100xprism tokens                  <span class="c-cmt"># open the dashboard</span>
+100xprism tokens --print          <span class="c-cmt"># tokens and sessions per AI tool</span>
 100xprism tokens --json --tool codex
+100xprism value                   <span class="c-cmt"># what this folder shipped, from git</span>
 100xprism audit --json            <span class="c-cmt"># standing-context estimate</span></code></pre>
 
-  <h3 style="margin-top:30px">New in v3.5 · Background token economics on macOS</h3>
-  <p style="font-size:.9rem;color:var(--muted);margin-top:4px"><code>install</code> adds a LaunchAgent that runs once a minute and at login, collects new usage, then exits. The snapshot dashboard reads the latest committed collection results rather than rescanning all source transcripts when it opens. Core collection requires neither Docker nor network access.</p>
+  <div class="note">
+    <p><strong>Coming from 100xPrism 3.5 or 3.6?</strong> Those versions collected usage themselves. <code>100xprism update</code> removes that background job and keeps its history, and prism-ledger imports it on its first scan. Nothing collects usage in between, so install prism-ledger soon.</p>
+  </div>
+
+  <h3 style="margin-top:30px">One scanner, one price table</h3>
+  <p style="font-size:.9rem;color:var(--muted);margin-top:4px">100xPrism, Factory and the dashboard used to count tokens separately. Now prism-ledger does it for all three, so their numbers agree.</p>
   <div class="cards g3">
     <div class="glass card">
       <h3>Incremental, and it keeps history</h3>
-      <p>The first run scans supported transcript locations for Claude Code, Codex, Cursor, Antigravity and Pi into a local SQLite store under <code>~/.100xprism/token-economics/</code>, with restrictive filesystem permissions. Later runs incrementally process appended complete records; changed files may require reprocessing. Previously collected totals persist when source transcripts are deleted.</p>
+      <p>Each scan reads only what the logs of Claude Code, Codex, Cursor, Antigravity and Pi gained since the last one, into a private SQLite file under <code>~/.local/share/prism-ledger/</code>. Totals stay when an AI tool deletes its transcripts; Claude Code does so after 30 days by default.</p>
     </div>
     <div class="glass card">
-      <h3>Subagents counted</h3>
-      <p>The collector includes supported Claude Code subagent files, which the earlier top-level scan omitted. Usage totals reflect records and provider counters successfully collected; coverage depends on the available transcript history and formats.</p>
+      <h3>Sub-agents counted</h3>
+      <p>Usage from sub-agents counts toward the session that started them, for Claude Code and Codex. <code>/pair-loop</code> uses the same figures for its spending limit, and stops if a limit is set but the spend cannot be measured.</p>
     </div>
     <div class="glass card">
-      <h3>Local dashboard access controls</h3>
-      <p>The snapshot dashboard binds to <code>127.0.0.1</code>, requires a per-launch credential, checks CSRF tokens on protected mutation endpoints and shuts down after ten idle minutes. <code>100xprism tokens</code> opens the right URL.</p>
+      <h3>Local and read-only</h3>
+      <p>The dashboard listens on <code>127.0.0.1:8766</code> only, changes nothing, and refuses requests addressed to any other host name.</p>
     </div>
   </div>
-  <p style="font-size:.9rem;color:var(--muted)">The dashboard opens on <strong>All time</strong> unless you saved another window, and Diagnostics lists every active day in it. <strong>Available history by tool</strong> shows each source's first and latest metered dates, so a shorter Claude Code history (it deletes transcripts after 30 days by default) is distinguishable from missing Codex data. Usage already collected stays; transcripts deleted before the first collection cannot be reconstructed. The page defaults to a light theme matching this site, with a persisted dark toggle; tables scroll horizontally on narrow screens.</p>
-  <pre><code>100xprism tokens --enable-content-search   <span class="c-cmt"># opt-in local FTS5 search over prompts and prose</span>
-100xprism tokens --disable-content-search  <span class="c-cmt"># remove indexed text</span>
-100xprism tokens --verify-history          <span class="c-cmt"># run the integrity pass by hand</span>
-100xprism uninstall                        <span class="c-cmt"># stop collecting, keep history</span>
-100xprism uninstall --purge                <span class="c-cmt"># …and delete it</span></code></pre>
-  <h3 style="margin-top:30px">Long-term history with prism-ledger (opt-in)</h3>
+  <pre><code>prism-ledger scan --enable-content-search    <span class="c-cmt"># opt-in local search over prompts and replies</span>
+prism-ledger scan --disable-content-search   <span class="c-cmt"># stop, and erase the indexed text</span>
+prism-ledger scan --verify-history           <span class="c-cmt"># check all kept history now</span>
+prism-ledger service remove                  <span class="c-cmt"># stop collecting; the history stays</span></code></pre>
+  <p style="font-size:.85rem;color:var(--muted)">Search uses SQLite FTS5 on your machine, without embeddings or network access. Tool calls and their results are left out, but anything sensitive you pasted into a prompt may be indexed.</p>
+  <h3 style="margin-top:30px">History beyond this machine (opt-in)</h3>
   <figure style="margin:18px 0 8px"><img src="img/how-it-fits.svg" alt="How 100xPrism, Factory and prism-ledger fit together" loading="lazy" style="width:100%;border:1px solid var(--line,#d8dde6);border-radius:14px;background:#fff"></figure>
   <figure style="margin:8px 0 18px"><img src="img/one-time-setup.svg" alt="One-time setup in five steps" loading="lazy" style="width:100%;border:1px solid var(--line,#d8dde6);border-radius:14px;background:#fff"></figure>
   
-  <p style="font-size:.9rem;color:var(--muted);margin-top:4px">The token-economics store lives on one machine. <a href="ledger/">prism-ledger</a> copies it read-only, together with <a href="factory/">100xprism-factory</a> spend per task, epic and PR, into a Postgres database you own (Supabase or Neon) or a <a href="ledger/connect/">central portal</a> shared by your machines or team. It runs hourly, keeps an append-only audit trail and daily local snapshots, and serves a combined dashboard on <code>127.0.0.1</code>. Unknown costs stay unknown, never <code>$0</code>. Nothing is sent unless you configure a database or sign in to a portal.</p>
+  <p style="font-size:.9rem;color:var(--muted);margin-top:4px">prism-ledger's history lives on one machine. It can copy it, together with <a href="factory/">100xprism-factory</a> spend per task, epic and PR, into a Postgres database you own (Supabase or Neon) or a <a href="ledger/connect/">central portal</a> shared by your machines or team. It runs every 5 minutes, keeps an append-only audit trail and daily local snapshots, and serves a combined dashboard on <code>127.0.0.1</code>. Unknown costs stay unknown, never <code>$0</code>. Nothing is sent unless you configure a database or sign in to a portal.</p>
   <p style="font-size:.9rem;color:var(--muted)">Set it up <strong>once per machine, from your home folder</strong>. <code>100xprism-factory install</code> is the one-stop command: it sets up Factory and installs the latest 100xprism and prism-ledger. It needs Docker running.</p>
   <pre><code>cd ~
 npm install -g 100xprism-factory@latest        <span class="c-cmt"># once per machine</span>
@@ -1259,7 +1261,7 @@ npm install -g 100xprism-factory@latest        <span class="c-cmt"># once per ma
 export PATH="$HOME/.local/bin:$PATH"           <span class="c-cmt"># add to ~/.zshrc so prism-ledger is found</span>
 prism-ledger service status                    <span class="c-cmt"># scanner and dashboard running</span>
 100xprism-factory dashboard --open             <span class="c-cmt"># spend by day, model and task</span></code></pre>
-  <p style="font-size:.9rem;color:var(--muted)"><strong>Choose where history lives</strong> (Factory releases after 0.5.0). <code>install</code> asks once; usage is always collected on your machine first. With a portal, you then sign in and it is uploaded, now and every hour. More machines, inviting people, and setup without Factory or Docker: <a href="ledger/connect/">Connect machines and people</a>.</p>
+  <p style="font-size:.9rem;color:var(--muted)"><strong>Choose where history lives</strong> (Factory 0.6.0 and later). <code>install</code> asks once; usage is always collected on your machine first. With a portal, you then sign in and it is uploaded, now and every 5 minutes. More machines, inviting people, and setup without Factory or Docker: <a href="ledger/connect/">Connect machines and people</a>.</p>
   <pre><code>100xprism-factory install --local                      <span class="c-cmt"># this machine only</span>
 100xprism-factory install --portal https://&lt;portal&gt;    <span class="c-cmt"># this machine and a central portal</span></code></pre>
   <p style="font-size:.9rem;color:var(--muted)"><strong>Or keep history in your own Supabase.</strong> Save your Supabase <em>Session pooler</em> URL (Supabase › Connect › Session pooler) for prism-ledger, create the schema, then collect. URL-encode <code>@</code>, <code>:</code> or <code>/</code> in the password. To run Factory itself on Supabase, see <a href="factory/configuration/#remote-data-on-supabase-optional">Factory configuration</a>.</p>
@@ -1268,12 +1270,7 @@ echo 'PRISM_LEDGER_DATABASE_URL=postgresql://…' &gt; ~/.config/prism-ledger/.e
 chmod 600 ~/.config/prism-ledger/.env
 prism-ledger migrate                           <span class="c-cmt"># creates schema ledger</span>
 prism-ledger collect                           <span class="c-cmt"># first upload; safe to repeat</span>
-prism-ledger service install                   <span class="c-cmt"># adds the hourly collection</span></code></pre>
-  <div class="note good">
-    <p><strong>Model-rate catalog refresh.</strong> The v3.5 catalog is dated Oct 11, 2026 and updates model-price mappings, including rates previously assigned to an older Opus tier. Cost figures remain list-price estimates; the impact of the update depends on each installation’s model mix.</p>
-  </div>
-  <p style="font-size:.85rem;color:var(--muted)">Opt-in search indexes supported user and assistant text locally with SQLite FTS5, without embeddings or network access. Structured tool-call and tool-result blocks are excluded; sensitive material pasted into prompts or repeated in responses may still be indexed. Linux and Windows compute reports on demand; background collection is currently macOS-only.</p>
-
+prism-ledger service install                   <span class="c-cmt"># adds collection every 5 minutes</span></code></pre>
   <h3 style="margin-top:30px">The four token purposes</h3>
   <p style="font-size:.9rem;color:var(--muted);margin-top:4px">Every observed token is classified into one of four purposes, then priced per model. Cache share matters because a high one means much of your context was served through prompt caching — it does <em>not</em> mean the work was free.</p>
 
@@ -1304,38 +1301,24 @@ prism-ledger service install                   <span class="c-cmt"># adds the ho
         <text x="734" y="82">what the model</text><text x="734" y="94">generated</text>
       </g>
 
-      <text x="0" y="122" font-family="ui-monospace,monospace" font-size="8.4" fill="#8496aa">Proportions above are illustrative. The dashboard computes yours from local provider counters and renders the real split as a stacked bar and a share donut.</text>
+      <text x="0" y="122" font-family="ui-monospace,monospace" font-size="8.4" fill="#8496aa">Proportions above are illustrative. The dashboard computes yours from local provider counters and shows the real split.</text>
     </svg>
     </div>
     <figcaption>Four purposes, priced separately — because a cached token and a generated token do not cost the same.</figcaption>
   </figure>
 
-  <h3 style="margin-top:30px">What the dashboard actually renders</h3>
-  <p style="font-size:.9rem;color:var(--muted);margin-top:4px">Every view below exists today in <code>100xprism tokens</code>.</p>
+  <h3 style="margin-top:30px">What the dashboard shows</h3>
+  <p style="font-size:.9rem;color:var(--muted);margin-top:4px">Four pages, filtered by 7, 30 or 90 days or all time, and by repository. An ⓘ beside every figure says how it is calculated.</p>
   <div class="tbl-wrap"><table>
-    <thead><tr><th>View</th><th>Shows</th></tr></thead>
+    <thead><tr><th>Page</th><th>Shows</th></tr></thead>
     <tbody>
-      <tr><td><strong>Economics chain</strong></td><td>The three stages above — spend, delivery with coverage and unit cost, and the unmeasured value stage</td></tr>
-      <tr><td><strong>Headline cards</strong></td><td>Window spend · cache share · startup bloat vs a 200K reference window · pricing coverage</td></tr>
-      <tr><td><strong>Daily cost area chart</strong></td><td>Estimated list-price cost per day across the selected window</td></tr>
-      <tr><td><strong>Daily cost stacked by model</strong></td><td>Which model consumed which share of each day's spend, with a legend</td></tr>
-      <tr><td><strong>Token-purpose split</strong></td><td>Stacked bar plus a share donut across cache read, cache write, input and output</td></tr>
-      <tr><td><strong>Cost by directory</strong></td><td>Horizontal bars, highest spend first, for the selected window</td></tr>
-      <tr><td><strong>Total cost tree</strong></td><td>Expandable tool → model breakdown with proportional bars</td></tr>
-      <tr><td><strong>All directories</strong></td><td>Selected-window spend joined to delivery evidence, per directory</td></tr>
-      <tr><td><strong>Skill attribution</strong></td><td>Cost per skill and per invocation, tagged <code>exact</code> or <code>attributed</code> so heuristics are never mistaken for measurement</td></tr>
-      <tr><td><strong>Session context growth</strong></td><td>How each session's context grew over its lifetime <span style="color:var(--faint)">(v3.5)</span></td></tr>
-      <tr><td><strong>Estimated cache savings</strong></td><td>Modeled cost difference versus pricing observed cache-read tokens at catalog input rates, by session and model; not measured invoice savings <span style="color:var(--faint)">(v3.5)</span></td></tr>
-      <tr><td><strong>Source coverage</strong></td><td>Live coverage of each transcript source the collector reads <span style="color:var(--faint)">(v3.5)</span></td></tr>
-      <tr><td><strong>Conversation composition</strong></td><td>Estimated split of code vs. files read vs. logs vs. chat</td></tr>
-      <tr><td><strong>Pair-loop runs</strong></td><td>Per handoff run: rounds, coder spend, reviewer spend, total, outcome, PR</td></tr>
-      <tr><td><strong>GitHub deep dive</strong></td><td>PRs fetched, comment-heavy PRs, docs PRs, deleted-file PRs, plus developer and repository breakdowns</td></tr>
-      <tr><td><strong>Activity without counters</strong></td><td>Cursor and Antigravity sessions listed for coverage — explicitly never entering token cost</td></tr>
-      <tr><td><strong>Recommendations</strong></td><td>Ranked by estimated opportunity, each with the observed signal, a conservative what-if model, and the expected effect on agent autonomy</td></tr>
-      <tr><td><strong>Provenance strip</strong></td><td>Pricing coverage, outcome-join coverage, source counts, date range</td></tr>
-      <tr><td><strong>Budgets</strong></td><td>Optional daily and weekly limits driving dashboard and shell alerts</td></tr>
+      <tr><td><strong>Overview</strong></td><td>Total spend and its two parts, which never overlap: Factory and your own AI sessions. Then failed tasks, runs with unknown cost, unpriced models, and how fresh the data is</td></tr>
+      <tr><td><strong>Work</strong></td><td>Each Factory epic with its progress, its plan as a task graph, and spend per task</td></tr>
+      <tr><td><strong>Spend</strong></td><td>Factory spend per day by worker, reviewer and orchestrator, by model, and by task with links to each issue and PR</td></tr>
+      <tr><td><strong>AI sessions</strong></td><td>Spend per day by model, spend by token purpose, main agent vs. sub-agents, models, projects, sessions, skills and commands, context size, recommendations, and search when enabled</td></tr>
     </tbody>
   </table></div>
+  <p style="font-size:.85rem;color:var(--muted)">Gone with 100xPrism's old dashboard: daily and weekly budgets, GitHub PR insights, and the pair-loop runs table.</p>
 
   <h3 style="margin-top:30px">How delivery is counted</h3>
   <div class="cards g3">
@@ -1354,11 +1337,11 @@ prism-ledger service install                   <span class="c-cmt"># adds the ho
   </div>
 
   <div class="note good">
-    <p><strong>Local collection and reporting.</strong> Core usage collection and reporting run locally without uploading transcripts. Optional GitHub insights make authenticated GitHub API requests when enabled and invoked. Your AI coding tools have their own data-handling behavior. The dashboard auto-refreshes every 30 seconds once started; shell startup does not open it.</p>
+    <p><strong>Local by default.</strong> 100xPrism itself collects nothing. The optional prism-ledger companion reads your AI tools' logs on your machine and never uploads prompts or transcripts. Usage totals leave the machine only if you set up a Postgres database or sign in to a portal. Your AI coding tools have their own data-handling behavior.</p>
   </div>
 
   <div class="note warn">
-    <p><strong>What is deliberately not claimed.</strong> Delivery unit costs use attributed spend only and always show their coverage. Dollar figures are list-price estimates from local counters — subscriptions, credits, regional pricing and provider-side billing adjustments are not reconstructed, so this is not your invoice. And delivery activity is not ROI: revenue, retention and customer outcomes stay unmeasured rather than approximated.</p>
+    <p><strong>What is deliberately not claimed.</strong> Dollar figures are list-price estimates from local token counts: subscriptions, credits, regional pricing and provider-side billing adjustments are not reconstructed, so this is not your invoice. And delivery activity is not ROI: revenue, retention and customer outcomes stay unmeasured rather than approximated.</p>
   </div>
 </section>
 
@@ -1406,6 +1389,8 @@ prism-ledger service install                   <span class="c-cmt"># adds the ho
   <div class="tbl-wrap"><table>
     <thead><tr><th>Version</th><th>Removed or changed</th><th>Migration</th></tr></thead>
     <tbody>
+      <tr><td><strong>4.0</strong></td><td>Token scanning, prices, history and the dashboard move to <a href="ledger/">prism-ledger</a>. Daily and weekly budgets, GitHub PR insights, the pair-loop runs table and token reports on native Windows are gone</td><td><code>uv tool install prism-ledger &amp;&amp; prism-ledger service install</code>. <code>update</code> removes the old background job and keeps its history, which prism-ledger imports</td></tr>
+      <tr><td><strong>4.0</strong></td><td>A gate pass is tied to file content and is recorded only by checks that ran. One pass covers the commit and its push</td><td>None. Passes recorded by an older version don't count: run <code>/gate</code> once</td></tr>
       <tr><td><strong>3.4</strong></td><td><code>100xprism uninstall</code> now removes everything 100xprism installed, not just the dashboard, shell entries and links</td><td>To remove only the launcher, use <code>npm uninstall -g 100xprism</code>. Add <code>--projects</code> or <code>--purge</code> to go further</td></tr>
       <tr><td><strong>3.4</strong></td><td>v1 leftovers in <code>~/.claude/commands</code> (<code>_lib.md</code>, <code>db-engines/</code>, old command files) are swept on install and update</td><td>Automatic. Only files whose first line matches a shipped v1 header are removed; a same-named file you wrote is kept</td></tr>
       <tr><td><strong>3.1</strong></td><td><code>commit</code>, <code>push</code>, <code>branch</code> dropped from <code>tier: core</code> — no longer resident in Cursor's context</td><td>None. Still slash commands; gate enforcement now comes from the <code>gate-on-commit</code> hook rather than prompt residency</td></tr>
@@ -1417,7 +1402,7 @@ prism-ledger service install                   <span class="c-cmt"># adds the ho
       <tr><td><strong>3.0.0</strong></td><td><code>emit-concat</code> subcommand, <code>render_concat</code>, <code>render_index_only</code></td><td>Internal API — use <code>emit-cursor</code>, <code>emit-codex</code> or <code>emit-claude-code</code></td></tr>
       <tr><td><strong>3.0.0</strong></td><td>Instruction-file discovery narrowed to <code>CLAUDE.md</code>, <code>AGENTS.md</code>, <code>.cursorrules</code></td><td>Move any config out of <code>.windsurfrules</code>, <code>GEMINI.md</code> or <code>copilot-instructions.md</code></td></tr>
       <tr><td><strong>2.4.9</strong></td><td>11 orphaned module reference files</td><td>None — they were unreachable from any <code>SKILL.md</code></td></tr>
-      <tr><td><strong>2.4.9</strong></td><td>Dashboard and update-check no longer auto-start from shell startup</td><td>Start explicitly: <code>100xprism tokens</code>, or <code>100xprism install --dashboard</code></td></tr>
+      <tr><td><strong>2.4.9</strong></td><td>Dashboard and update-check no longer auto-start from shell startup</td><td>Start explicitly: <code>100xprism tokens</code></td></tr>
       <tr><td><strong>2.4.x</strong></td><td><code>systems-architect</code> merged into <code>enterprise-design</code>; <code>conversion-copy</code> merged into <code>copywriting</code></td><td>Use the surviving module; <code>update</code> prunes the old skill and its alias</td></tr>
     </tbody>
   </table></div>
@@ -1467,7 +1452,6 @@ prism-ledger service install                   <span class="c-cmt"># adds the ho
     <thead><tr><th>Symptom</th><th>Fix</th></tr></thead>
     <tbody>
       <tr><td><code>command not found: 100xprism</code></td><td><code>npm install -g 100xprism</code>; with mise, also <code>mise reshim node</code></td></tr>
-      <tr><td><code>npm warn install-scripts … had install scripts blocked</code></td><td>Harmless: run <code>100xprism install</code> (or <code>update</code>), which does the same setup. Or <code>npm install -g --allow-scripts=100xprism 100xprism</code></td></tr>
       <tr><td><code>update</code> prints <code>Skipped.</code></td><td>No terminal to answer its prompt: <code>~/100xprism/update.sh --yes</code></td></tr>
       <tr><td><code>Refusing update: ~/100xprism has … changes</code></td><td>Keep them with <code>git -C ~/100xprism stash -u</code> (restore later with <code>stash pop</code>), or discard with <code>git -C ~/100xprism reset --hard &amp;&amp; git -C ~/100xprism clean -fd</code>, then rerun. Don't <code>rm -rf</code> the clone</td></tr>
       <tr><td>Slash command not recognised</td><td>Restart the AI tool; modules load at startup. Catalog modules run as <code>/100x &lt;slug&gt;</code>, or install them all with <code>100xprism optimize --skills=profile</code></td></tr>
@@ -1475,12 +1459,13 @@ prism-ledger service install                   <span class="c-cmt"># adds the ho
       <tr><td><code>SessionStart:startup</code> hook error</td><td>A legacy hook: <code>100xprism audit --fix</code></td></tr>
       <tr><td>Every tool call blocked by a 100xprism hook after moving or reinstalling</td><td>A hook points at a script that no longer exists: <code>100xprism audit --fix</code></td></tr>
       <tr><td><code>source: no such file: ~/100xprism/shell/aliases.sh</code></td><td>A legacy shell-profile line: <code>100xprism uninstall</code>, or delete the line</td></tr>
-      <tr><td>Commits blocked by a 100xprism hook</td><td>The enforcing hook wants a passing <code>/gate</code> on the current tree: run <code>/gate</code>, then commit</td></tr>
+      <tr><td>Commits blocked by a 100xprism hook</td><td>The enforcing hook wants a passing <code>/gate</code> for the files as they are now: run <code>/gate</code>, then commit</td></tr>
       <tr><td><code>/gate</code> fails at the Docker step</td><td>The repo has a <code>Dockerfile</code>: start Docker Desktop</td></tr>
       <tr><td>Codex skill or hook missing</td><td>Restart Codex and check <code>/skills</code>; hooks need <code>PRISM_HOOKS=1</code> at <code>init</code>, then trust them in <code>/hooks</code></td></tr>
       <tr><td>Plugin not activating</td><td>Claude Code: check <code>enabledPlugins</code> in <code>~/.claude/settings.json</code>, then restart. Codex: use <code>/plugins</code>; Claude Code plugins are not Codex plugins</td></tr>
       <tr><td><code>/db</code> says “No engine file found”</td><td>Your <code>engine:</code> value is not one of the seven supported engines. See the <a href="#support">database matrix</a></td></tr>
-      <tr><td>Dashboard says unauthorized</td><td>Open it with <code>100xprism tokens</code>, which adds the access token</td></tr>
+      <tr><td><code>100xprism tokens</code> says prism-ledger is not installed</td><td><code>uv tool install prism-ledger &amp;&amp; prism-ledger service install</code> (macOS, Linux)</td></tr>
+      <tr><td><code>/pair-loop</code> stops with <code>"level": "unknown"</code></td><td>A spending limit is set but cannot be checked: install or update prism-ledger, or remove <code>budget.per_run_usd</code> from <code>~/.100xprism/config.json</code></td></tr>
     </tbody>
   </table></div>
   <p>Factory and prism-ledger have their own: <a href="factory/#troubleshooting">Factory troubleshooting</a> · <a href="ledger/#troubleshooting">prism-ledger troubleshooting</a>.</p>
@@ -1490,7 +1475,7 @@ prism-ledger service install                   <span class="c-cmt"># adds the ho
     <div class="glass card"><h3>Does this work without an AI coding tool?</h3><p>No. Modules are instructions for AI tools. Without an AI reading them, they are just markdown.</p></div>
     <div class="glass card"><h3>Can I use only some modules?</h3><p>Yes — modules are independent. Run only the slash commands you need; auto-trigger skills activate only when relevant.</p></div>
     <div class="glass card"><h3>Will this slow down my workflow?</h3><p>The gate adds checks before commits. Runtime depends on the repository and configured checks.</p></div>
-    <div class="glass card"><h3>Does it send my data anywhere?</h3><p>Core usage collection and reporting run locally without uploading transcripts. Optional GitHub insights make authenticated GitHub API requests when enabled and invoked. Your AI coding tools have their own data-handling behavior.</p></div>
+    <div class="glass card"><h3>Does it send my data anywhere?</h3><p>100xPrism itself collects nothing. The optional prism-ledger companion reads your AI tools' logs on your machine and never uploads prompts or transcripts. Usage totals leave the machine only if you set up a Postgres database or sign in to a portal. Your AI coding tools have their own data-handling behavior.</p></div>
     <div class="glass card"><h3>How do I add a database engine?</h3><p>Add a file to <code>modules/db/db-engines/&lt;engine&gt;.md</code> following an existing engine's pattern, then run <code>100xprism update</code>.</p></div>
     <div class="glass card"><h3>How do I contribute a module?</h3><p>Create <code>modules/&lt;slug&gt;/SKILL.md</code> with <code>name</code>, <code>description</code>, <code>category</code> and <code>tier</code> frontmatter, run <code>100xprism update</code>, and open a PR.</p></div>
     <div class="glass card"><h3>How do I contribute an adapter?</h3><p>Create <code>adapters/&lt;tool&gt;.sh</code>, call <code>adapters/lib/modules.py</code> with your tool name, add it to <code>install.sh</code>, and open a PR.</p></div>

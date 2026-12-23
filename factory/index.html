@@ -426,8 +426,8 @@ uv tool install 100xprism-factory          # or: npm install -g 100xprism-factor
 export PATH="$HOME/.local/bin:$PATH"       # add to ~/.zshrc or ~/.bashrc
 100xprism-factory install                  # one stop: Factory, 100xPrism and prism-ledger
 100xprism-factory doctor --json            # every check should say ready</code></pre>
-<p><code>install</code> puts the <code>/factory</code> skill in <code>~/.claude/skills/factory</code>, creates the database, installs or updates 100xPrism and prism-ledger, and starts prism-ledger's background scanner and dashboard (http://127.0.0.1:8766/). Pass <code>--no-companions</code> to skip the companions.</p>
-<p><strong>Where usage history lives</strong> (releases after 0.5.0). Usage is always collected on this machine first; with a portal, you then sign in and it is uploaded, now and every hour.</p>
+<p><code>install</code> puts the <code>/factory</code> skill in <code>~/.claude/skills/factory</code>, creates the database, installs or updates 100xPrism and prism-ledger, and starts prism-ledger's background scanner and dashboard (http://127.0.0.1:8766/). prism-ledger is where all three tools get token counts and prices. Pass <code>--no-companions</code> to skip the companions.</p>
+<p><strong>Where usage history lives</strong> (0.6.0 and later). Usage is always collected on this machine first; with a portal, you then sign in and it is uploaded, now and every 5 minutes.</p>
 <table>
 <thead>
 <tr>
@@ -525,7 +525,7 @@ uv tool uninstall 100xprism-factory               # or: npm uninstall -g 100xpri
 </tr>
 <tr>
 <td><code>database_unreachable</code> (managed Postgres)</td>
-<td>Docker quit and took the container down: <code>docker compose -f ~/.local/state/100xprism-factory/postgres/compose.yml up -d</code></td>
+<td>Docker quit and took the container down: <code>docker compose -f ~/.local/state/100xprism-factory/postgres/compose.yml up -d</code>. Since 0.6.1 it restarts by itself, once you rerun <code>install</code></td>
 </tr>
 <tr>
 <td><code>postgres_driver_missing</code></td>
@@ -598,6 +598,7 @@ uv tool uninstall 100xprism-factory               # or: npm uninstall -g 100xpri
 </tbody>
 </table>
 <h2 id="contribute">Contribute</h2>
+<p>Workers use the skills, hooks and instructions committed to the repository, not the ones in your <code>~/.claude</code>, so commit what <code>100xprism init</code> generates.</p>
 <p>Clone, run <code>100xprism init</code>, open Claude Code, and use <code>/factory-dev</code> against the checkout. See <a href="https://github.com/rajitsaha/100xprism-factory/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a>. Releases: push a <code>vX.Y.Z</code> tag matching <code>pyproject.toml</code>, <code>package.json</code>, and <code>prism_factory.__version__</code> (<a href="https://github.com/rajitsaha/100xprism-factory/blob/main/RELEASING.md">RELEASING.md</a>).</p>
 </main>
 </body></html>

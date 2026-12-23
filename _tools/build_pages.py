@@ -108,8 +108,8 @@ INSERTS = [
      "Factory dashboard showing an epic task graph with passed, failed, running and waiting tasks",
      "The live epic dashboard (<code>100xprism-factory dashboard --fixture</code> demo data): task graph, per-task gates and evidence."),
     ("ledger", "## Prerequisites", "ledger-dashboard.jpg",
-     "prism-ledger dashboard showing known spend, sessions, tokens, Factory epics, spend per day and by model, and spend by task",
-     "The integrated dashboard on real data (repository name greyed out): spend, sessions and tokens, Factory epics, spend per day and by model, and spend per task with its issue and PR."),
+     "prism-ledger's AI sessions page showing spend, tokens, cache hit rate, spend per day by model, spend by token purpose, models and projects",
+     "The AI sessions page, on demo data. Overview, Work and Spend cover Factory."),
 ]
 
 for path, src, section, title, desc in PAGES:
