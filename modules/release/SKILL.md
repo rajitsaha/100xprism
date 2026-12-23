@@ -1,6 +1,6 @@
 ---
 name: release
-description: Cut a versioned release: smoke-test the package, bump the version, tag, publish to PyPI/npm/Docker, and verify the published artifact. Use when asked to release or ship a version.
+description: Cut a versioned release. Smoke-test the package, bump the version, tag, publish to PyPI/npm/Docker, and verify the published artifact. Use when asked to release or ship a version.
 category: lifecycle
 tier: on-demand
 slash_command: /release
@@ -180,8 +180,6 @@ git add pyproject.toml package.json CHANGELOG.md 2>/dev/null || true
 git add -u
 git commit -m "$(cat <<EOF
 chore(release): bump version to $NEW_VERSION
-
-Co-Authored-By: Claude Sonnet 5 <noreply@anthropic.com>
 EOF
 )"
 git tag -a "v$NEW_VERSION" -m "Release v$NEW_VERSION"

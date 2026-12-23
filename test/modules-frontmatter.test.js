@@ -145,11 +145,33 @@ test('slash-command aliases: only renamed commands, carrying routing frontmatter
   assert.match(skill('lint'), /^model: haiku$/m)
 })
 
-test('cursor .mdc maps tier to alwaysApply', () => {
+test('no module body is in every Cursor chat', () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), '100x-cursor-tier-'))
   fs.writeFileSync(path.join(tmp, '.100xprism.json'), JSON.stringify({ profiles: ['all'] }))
   py('emit-cursor', tmp)
   const mdc = (slug) => fs.readFileSync(path.join(tmp, '.cursor', 'rules', `${slug}.mdc`), 'utf8')
-  assert.match(mdc('gate'), /^alwaysApply: true$/m, 'core module should always apply')
-  assert.match(mdc('connect'), /^alwaysApply: false$/m, 'on-demand module should not always apply')
+  for (const file of fs.readdirSync(path.join(tmp, '.cursor', 'rules'))) {
+    assert.match(mdc(file.replace(/\.mdc$/, '')), /^alwaysApply: false$/m, file)
+  }
+})
+
+test('frontmatter values are valid strict YAML', () => {
+  // Pi and other strict parsers drop a skill whose unquoted value holds ": " or " #".
+  for (const slug of fs.readdirSync(path.join(REPO, 'modules'))) {
+    const file = path.join(REPO, 'modules', slug, 'SKILL.md')
+    if (!fs.existsSync(file)) continue
+    const frontmatter = fs.readFileSync(file, 'utf8').split('\n---\n')[0]
+    for (const line of frontmatter.split('\n').slice(1)) {
+      const value = line.replace(/^[\w-]+:\s*/, '')
+      if (/^(".*"|'.*')$/.test(value)) continue
+      assert.doesNotMatch(value, /: |:$| #|^["'[{&*!|>%@`]/, `${slug}: ${line}`)
+    }
+  }
+})
+
+test('modules do not name a model as commit co-author', () => {
+  for (const slug of fs.readdirSync(path.join(REPO, 'modules'))) {
+    const file = path.join(REPO, 'modules', slug, 'SKILL.md')
+    if (fs.existsSync(file)) assert.doesNotMatch(fs.readFileSync(file, 'utf8'), /Co-Authored-By: Claude/, slug)
+  }
 })

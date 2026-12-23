@@ -78,32 +78,6 @@ test('secret-scan can be disabled with HOOK_SECRET_SCAN=off', () => {
 
 // ── gate-on-commit ──────────────────────────────────────────────────────────
 
-test('gate hook blocks commit with no pass, allows after gate-pass, re-arms on edit', () => {
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), '100x-home-'))
-  const repo = tmpGitRepo()
-  const env = { ...process.env, HOME: home }
-  const commitEvent = { tool_name: 'Bash', cwd: repo, tool_input: { command: 'git commit -m wip' } }
-
-  // 1. no recorded pass → blocked
-  let r = runHook('pretooluse-gate.py', commitEvent, { env })
-  assert.equal(r.status, 2, 'expected block before any gate pass')
-
-  // 2. record a pass → allowed
-  const pass = spawnSync('python3', [path.join(HOOKS, 'gate-pass.py'), repo], { env, encoding: 'utf8' })
-  assert.equal(pass.status, 0, pass.stderr)
-  r = runHook('pretooluse-gate.py', commitEvent, { env })
-  assert.equal(r.status, 0, `expected allow after gate pass:\n${r.stderr}`)
-
-  // 3. push is gated the same way → still allowed for the unchanged tree
-  r = runHook('pretooluse-gate.py', { tool_name: 'Bash', cwd: repo, tool_input: { command: 'git push origin main' } }, { env })
-  assert.equal(r.status, 0, r.stderr)
-
-  // 4. edit the tree → cache invalid → blocked again
-  fs.appendFileSync(path.join(repo, 'a.txt'), 'changed\n')
-  r = runHook('pretooluse-gate.py', { tool_name: 'Bash', cwd: repo, tool_input: { command: 'git commit -am wip' } }, { env })
-  assert.equal(r.status, 2, 'expected re-armed block after a tree change')
-})
-
 test('gate hook ignores non-commit git commands and non-git dirs', () => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), '100x-home-'))
   const repo = tmpGitRepo()

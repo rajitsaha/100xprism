@@ -12,23 +12,13 @@ Quality gate runs FIRST. **Do NOT commit if any gate fails.** Do NOT ask for per
 
 ## Phase 0 — Quality Gate (MANDATORY)
 
-Check gate cache first — skip if it already passed for this exact tree state. The
-cache is keyed on a tree token (HEAD + tracked diff + untracked files), not a bare
-HEAD, so a dirty or rebased tree never reuses a stale pass:
-
 ```bash
-TOKEN=$(python3 ~/100xprism/hooks/gate-pass.py --print 2>/dev/null)
-CACHED=$(cat ~/.100xprism/gate-cache 2>/dev/null)
-[ -n "$TOKEN" ] && [ "$CACHED" = "$TOKEN" ] && echo "Gate: skipped (already passed for this tree)" && GATE_DONE=true || GATE_DONE=false
+python3 ~/100xprism/hooks/gate-pass.py --check
 ```
 
-If `GATE_DONE=false`: run the **gate** workflow. On pass, record it (same token the
-gate-on-commit hook checks):
-```bash
-python3 ~/100xprism/hooks/gate-pass.py
-```
+If it says the gate passed for this content, continue. Otherwise run the **gate** workflow, whose last step records the pass that the gate-on-commit hook looks for.
 
-Do NOT proceed until gate reports `✅ ALL GATES PASSED`. If any gate fails → STOP, fix, clear cache, re-run gate.
+Do NOT proceed until gate reports `✅ ALL GATES PASSED`. If any gate fails → STOP, fix, re-run gate.
 
 ---
 
@@ -94,79 +84,24 @@ git commit -m "$(cat <<'EOF'
 
 - <Key change 1 and why>
 - <Key change 2 and why>
-
-Co-Authored-By: Claude Sonnet 5 <noreply@anthropic.com>
 EOF
 )"
 ```
+
+Add a co-author trailer only if your tool or the project asks for one, and name the model that did the work.
 
 ---
 
 ## Phase 5 — Code Review
 
-Check review cache — skip if this HEAD was already reviewed:
+Review the commit once, with your tool's own review: the `code-review` skill in Claude Code, `codex review --commit HEAD` in Codex. If it has none, read `git diff HEAD~1` yourself for bugs, security problems, and breaks with the project instruction file.
+
+A finding that breaks correctness, safety or the architecture → fix it now in a new commit and re-run the gate. Report the rest; they do not block.
+
+Then record it, so push does not review the same commit again:
 
 ```bash
-HEAD=$(git rev-parse HEAD)
-REVIEWED=$(cat ~/.100xprism/review-cache 2>/dev/null)
-[ "$REVIEWED" = "$HEAD" ] && echo "Review: skipped (already done for $HEAD)" && exit 0
-```
-
-Otherwise, run a full review:
-
-```bash
-git diff HEAD~1 --stat
-PR=$(gh pr list --head "$(git branch --show-current)" --json number -q '.[0].number' 2>/dev/null)
-[ -n "$PR" ] && echo "PR #$PR found" || echo "No PR — running diff review"
-```
-
-**If a PR exists** → run the **code-review** skill: `/review $PR`
-
-**If no PR** → spawn **one** review Agent on `git diff HEAD~1`. The Agent reads the full diff and scans surrounding codebase for context. Cover all five dimensions in a single pass:
-
-### Review dimensions (all required)
-
-**1. Bug review**
-- Null/undefined dereferences, off-by-one errors, wrong conditions
-- Unhandled error paths, missing awaits, silent catch blocks
-- Race conditions, state mutation side effects
-
-**2. Security review**
-- Injection vectors (SQL, shell, XSS), auth bypass, missing input validation
-- Exposed secrets or tokens, insecure defaults, overly permissive CORS/headers
-- Privilege escalation risks in new routes or handlers
-
-**3. Architecture review**
-- Does the change respect existing layer boundaries (e.g. routes → services → DB, not routes → DB directly)?
-- Does it introduce patterns inconsistent with the rest of the codebase?
-- Are new abstractions justified, or is this premature generalization?
-- Does it create circular dependencies or tight coupling between modules?
-- Does it belong in the right layer/module — or is it a responsibility leak?
-
-**4. Design review**
-- Are names (variables, functions, files) clear and consistent with existing conventions?
-- Is the interface (function signatures, return types, API shape) clean and minimal?
-- Is there unnecessary duplication that should be extracted — or over-extracted abstraction that should be inlined?
-- Do new data structures match the project's existing patterns (shape, naming, serialization)?
-- Are SOLID principles respected — single responsibility, open/closed, dependency inversion?
-
-**5. CLAUDE.md / project rules compliance**
-- Read the project instruction file and verify all new code follows its conventions
-- Flag any deviation from documented patterns, naming rules, or architectural decisions
-
-### Severity
-
-| Level | Action |
-|---|---|
-| **Critical** | Bug, security hole, or architectural violation that breaks correctness or safety → fix before push |
-| **High** | Design smell or pattern inconsistency that will compound over time → fix before push |
-| **Minor** | Style, naming preference, small improvement → log, non-blocking |
-
-**Critical or High issues found** → fix now, create a new commit, re-run gate. Do NOT push.
-
-On clean review, cache the result so push skips re-reviewing the same HEAD:
-```bash
-echo "$(git rev-parse HEAD)" > ~/.100xprism/review-cache
+git rev-parse HEAD > ~/.100xprism/review-cache
 ```
 
 ---
