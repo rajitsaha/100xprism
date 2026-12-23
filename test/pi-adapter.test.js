@@ -89,3 +89,14 @@ test('Pi enforcement extension fails closed when a hook is unavailable or errors
   assert.match(source, /result\.status !== 0/)
   assert.match(source, /block: true, reason: `100xprism hook unavailable/)
 })
+
+// Node 22.18+ loads TypeScript directly, as Pi does.
+test('Pi enforcement extension scans the text of every edit', { skip: !process.features.typescript }, async () => {
+  let onToolCall
+  await (await import(path.join(REPO, 'pi', 'extensions', 'gate-secret.ts'))).default({ on: (name, fn) => { onToolCall = fn } })
+  const key = 'AKIA' + 'ABCDEFGHIJKLMNOP'
+  const call = (toolName, input) => onToolCall({ toolName, input }, { cwd: makeTmpDir() })
+  assert.equal((await call('edit', { path: 'a', edits: [{ oldText: 'x', newText: 'fine' }, { oldText: 'y', newText: key }] })).block, true)
+  assert.equal((await call('write', { path: 'a', content: key })).block, true)
+  assert.equal(await call('edit', { path: 'a', edits: [{ oldText: key, newText: 'fine' }] }), undefined)
+})

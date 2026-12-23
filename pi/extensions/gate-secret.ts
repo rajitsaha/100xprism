@@ -11,7 +11,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { ExtensionAPI } from "@mariozechner/pi-coding-agent/hooks";
+import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 // pi/extensions → repo root (package install) or fall back via env
@@ -76,22 +76,20 @@ export default async function (pi: ExtensionAPI) {
     }
 
     if (isWriteLike(event)) {
+      // write: { path, content }. edit: { path, edits: [{ oldText, newText }] }.
       const input = event.input as {
         path?: string;
         content?: string;
-        newText?: string;
-        oldText?: string;
+        edits?: { newText?: string }[];
       };
-      // Pi edit uses different field names than Claude Code; map best-effort.
-      const content = input.content ?? input.newText ?? "";
       const payload = {
         hook_event_name: "PreToolUse",
         tool_name: event.toolName === "write" ? "Write" : "Edit",
         cwd: ctx.cwd,
         tool_input: {
           file_path: input.path,
-          content,
-          new_string: content,
+          content: input.content,
+          edits: input.edits?.map((edit) => ({ new_string: edit.newText })),
         },
       };
       const { block, reason } = runHook("pretooluse-secret-scan.py", payload);
